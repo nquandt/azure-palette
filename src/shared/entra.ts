@@ -200,6 +200,38 @@ export function entraPrefix(q: string): { kinds?: EntraKind[]; text: string } | 
 }
 
 /**
+ * The scopes whose role assignments apply to a resource: the resource, its parent
+ * resources, its resource group, its subscription and the root. Lower case.
+ */
+export function ancestorScopes(resourceId: string): string[] {
+  const segs = resourceId.toLowerCase().replace(/\/+$/, '').split('/');
+  const out = ['/'];
+  // ['', 'subscriptions', S, 'resourcegroups', R, 'providers', NS, type, name, type, name...]
+  if (segs[1] !== 'subscriptions' || !segs[2]) return out;
+  out.push(segs.slice(0, 3).join('/'));
+  if (segs[3] === 'resourcegroups' && segs[4]) out.push(segs.slice(0, 5).join('/'));
+  const p = segs.indexOf('providers');
+  if (p > 0) for (let n = p + 4; n <= segs.length; n += 2) out.push(segs.slice(0, n).join('/'));
+  return [...new Set(out)];
+}
+
+/** A Resource Graph query: the role assignments that apply to a resource, with the role names. */
+export function accessQuery(resourceId: string, names = true): string {
+  const scopes = ancestorScopes(resourceId).map((s) => `'${s.replace(/['\\\s]/g, '')}'`).join(', ');
+  return `authorizationresources
+| where type =~ 'microsoft.authorization/roleassignments'
+| extend scope = tolower(tostring(properties.scope))
+| where scope in (${scopes})
+| extend roleId = tolower(tostring(split(tostring(properties.roleDefinitionId), '/')[-1])), principalId = tostring(properties.principalId), principalType = tostring(properties.principalType)
+${
+  names
+    ? `| join kind=leftouter (authorizationresources | where type =~ 'microsoft.authorization/roledefinitions' | extend roleId = tolower(name), roleName = tostring(properties.roleName) | summarize roleName = any(roleName) by roleId) on roleId
+| project scope, roleName, roleId, principalId, principalType`
+    : '| project scope, roleId, principalId, principalType'
+}`;
+}
+
+/**
  * A Resource Graph query: the Azure role assignments of one principal, with the role names.
  * guid must be a GUID (the caller checks it).
  */

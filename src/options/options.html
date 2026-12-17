@@ -105,6 +105,17 @@
           <option value="240">Every 4 hours</option>
           <option value="1440">Every day</option>
         </select>
+        <label>Subscriptions to index</label>
+        <label class="check"><input type="checkbox" id="subs-all" /> All subscriptions, new ones too</label>
+        <div id="subs-pick" class="subs-pick" hidden>
+          <div class="row">
+            <input id="subs-filter" placeholder="Filter subscriptions" />
+            <button id="subs-select" class="secondary" type="button">Select all</button>
+            <button id="subs-clear" class="secondary" type="button">None</button>
+          </div>
+          <div id="subs-list" class="subs-list"></div>
+        </div>
+        <small id="subs-info" class="muted">The palette searches only the subscriptions in the index. You can still open any resource from its page.</small>
       </section>
 
       <section>

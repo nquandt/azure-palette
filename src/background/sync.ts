@@ -3,6 +3,11 @@ import { K, getMeta, writeIndex } from '../shared/storage.ts';
 import type { ResourceTuple, SyncStatus } from '../shared/types.ts';
 import { getAccessToken } from './auth.ts';
 import { packTags } from '../palette/enrich.ts';
+import { getSettings } from '../shared/settings.ts';
+import { parseSubs } from '../shared/subs.ts';
+
+const COUNTS_QUERY = `resources
+| summarize n = count() by subscriptionId`;
 
 const ARG_URL = 'https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01';
 const PAGE_SIZE = 1000;
@@ -75,11 +80,12 @@ export async function argRequest(body: unknown): Promise<ArgResponse> {
   }
 }
 
-async function* argPages(query: string): AsyncGenerator<ArgResponse> {
+async function* argPages(query: string, subscriptions?: string[]): AsyncGenerator<ArgResponse> {
   let skipToken: string | undefined;
   do {
     const page = await argRequest({
       query,
+      ...(subscriptions?.length ? { subscriptions } : {}),
       options: { resultFormat: 'objectArray', $top: PAGE_SIZE, ...(skipToken ? { $skipToken: skipToken } : {}) },
     });
     yield page;
@@ -132,22 +138,41 @@ async function fetchTenantDomain(tenantId: string): Promise<string | undefined> 
 async function runSync(): Promise<void> {
   const rows: ResourceTuple[] = [];
   const subscriptions: Record<string, string> = {};
+  const allSubscriptions: Record<string, string> = {};
+  const subCounts: Record<string, number> = {};
   let tenantId = '';
   let total = 0;
   try {
     await setStatus({ state: 'running', fetched: 0, phase: 'subscriptions and resource groups' });
+    const want = parseSubs((await getSettings()).syncSubscriptions);
+    const containers: ArgRow[] = [];
     for await (const page of argPages(CONTAINERS_QUERY)) {
-      for (const r of page.data) {
-        if (r.type.toLowerCase() === 'microsoft.resources/subscriptions' && r.subscriptionId) {
-          subscriptions[r.subscriptionId] = r.name;
-          tenantId ||= r.tenantId ?? '';
-        }
-        rows.push(tuple(r));
+      containers.push(...page.data);
+      await setStatus({ state: 'running', fetched: containers.length, total: page.totalRecords, phase: 'subscriptions and resource groups' });
+    }
+    for (const r of containers) {
+      if (r.type.toLowerCase() === 'microsoft.resources/subscriptions' && r.subscriptionId) {
+        allSubscriptions[r.subscriptionId] = r.name;
+        tenantId ||= r.tenantId ?? '';
       }
-      await setStatus({ state: 'running', fetched: rows.length, total: page.totalRecords, phase: 'subscriptions and resource groups' });
+    }
+    // Selected subscriptions that the account can still read. None left: all of them.
+    const known = new Set(Object.keys(allSubscriptions).map((s) => s.toLowerCase()));
+    const only = want.filter((s) => known.has(s));
+    const keep = (sub?: string) => !only.length || only.includes((sub ?? '').toLowerCase());
+    for (const r of containers) {
+      if (!keep(r.subscriptionId)) continue;
+      if (r.type.toLowerCase() === 'microsoft.resources/subscriptions' && r.subscriptionId) subscriptions[r.subscriptionId] = r.name;
+      rows.push(tuple(r));
+    }
+    try {
+      const counts = await argRequest({ query: COUNTS_QUERY, options: { resultFormat: 'objectArray', $top: 1000 } });
+      for (const c of counts.data as unknown as Array<{ subscriptionId: string; n: number }>) subCounts[c.subscriptionId] = c.n;
+    } catch {
+      // The counts only help the settings page.
     }
     const base = rows.length;
-    for await (const page of argPages(RESOURCES_QUERY)) {
+    for await (const page of argPages(RESOURCES_QUERY, only)) {
       total = base + page.totalRecords;
       for (const r of page.data) rows.push(tuple(r));
       await setStatus({ state: 'running', fetched: rows.length, total, phase: 'resources' });
@@ -156,7 +181,7 @@ async function runSync(): Promise<void> {
     const auth = (await chrome.storage.local.get(K.auth))[K.auth] as { tenantId?: string } | undefined;
     tenantId ||= auth?.tenantId ?? '';
     const tenantDomain = await fetchTenantDomain(tenantId);
-    const meta = await writeIndex(rows, { syncedAt: Date.now(), tenantId, tenantDomain, subscriptions });
+    const meta = await writeIndex(rows, { syncedAt: Date.now(), tenantId, tenantDomain, subscriptions, allSubscriptions, subCounts });
     await setStatus({ state: 'idle', fetched: meta.count, total: meta.count });
   } catch (e) {
     await setStatus({ state: 'error', fetched: rows.length, message: (e as Error).message });

@@ -46,6 +46,10 @@ const PORTAL_PAGES: Array<[string, string, string, string]> = [
   ['cost', 'Cost Management', '#view/Microsoft_Azure_CostManagement/Menu/~/overview', 'billing budget spend'],
   ['monitor', 'Monitor', '#view/Microsoft_Azure_Monitoring/AzureMonitoringBrowseBlade/~/overview', 'alerts metrics logs'],
   ['entra', 'Microsoft Entra ID', '#view/Microsoft_AAD_IAM/ActiveDirectoryMenuBlade/~/Overview', 'aad active directory users groups app registrations'],
+  ['pim-azure', 'PIM: activate an Azure resource role', '#view/Microsoft_Azure_PIMCommon/ActivationMenuBlade/~/azurerbac', 'pim privileged identity management activate elevate jit eligible role azure resource'],
+  ['pim-entra', 'PIM: activate a Microsoft Entra role', '#view/Microsoft_Azure_PIMCommon/ActivationMenuBlade/~/aadmigratedroles', 'pim privileged identity management activate elevate jit eligible role entra directory admin'],
+  ['pim-groups', 'PIM: activate a group membership', '#view/Microsoft_Azure_PIMCommon/ActivationMenuBlade/~/aadgroup', 'pim privileged identity management activate elevate jit eligible group'],
+  ['pim', 'Privileged Identity Management', '#view/Microsoft_Azure_PIMCommon/CommonMenuBlade/~/quickStart', 'pim privileged identity management requests approve approvals pending'],
 ];
 
 export function portalCommands(env: Env): Command[] {
@@ -68,7 +72,7 @@ export function browseCommands(env: Env, typeCounts: Map<string, number>): Comma
     out.push({
       id: `browse:${type}`,
       title: `Browse all: ${typeLabel(type)}`,
-      subtitle: `${count.toLocaleString()} in index · ${type}`,
+      subtitle: `${count ? `${count.toLocaleString()} in index` : 'None in your index'} · ${type}`,
       badge: '≡',
       keywords: type,
       opensPage: true,

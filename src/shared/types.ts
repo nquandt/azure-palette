@@ -55,6 +55,8 @@ export interface Settings {
   askAuth: 'entra' | 'key';
   /** Entra ID lookups (app registrations, enterprise apps, users, groups). Off: no Microsoft Graph calls. */
   entra: boolean;
+  /** Subscription IDs to index, comma-separated. Empty: all subscriptions, new ones too. */
+  syncSubscriptions: string;
 }
 
 /**
@@ -73,8 +75,12 @@ export interface IndexMeta {
   tenantId: string;
   /** Default domain of the tenant ("contoso.onmicrosoft.com"), for portal links. */
   tenantDomain?: string;
-  /** subscriptionId -> display name */
+  /** subscriptionId -> display name, of the subscriptions in the index */
   subscriptions: Record<string, string>;
+  /** All subscriptions that the account can read (for the sync choice in the settings). */
+  allSubscriptions?: Record<string, string>;
+  /** subscriptionId -> number of resources, for all subscriptions. */
+  subCounts?: Record<string, number>;
 }
 
 export interface SyncStatus {
@@ -125,6 +131,16 @@ export interface LogQueryResult {
   tables?: Array<{ columns: Array<{ name: string }>; rows: unknown[][] }>;
 }
 
+/** One of the user's PIM roles on Azure resources (read only). */
+export interface PimRole {
+  state: 'eligible' | 'active';
+  role: string;
+  scope: string;
+  scopeName: string;
+  /** End of the eligibility or the activation (ISO), if any. */
+  end?: string;
+}
+
 export interface RecentEntry {
   /** Resource ID, lower case. */
   id: string;
@@ -164,7 +180,8 @@ export type BgMessage =
   /** Entra: objects whose name has the words. */
   | { type: 'entra/search'; q: string; kinds?: import('./entra.ts').EntraKind[] }
   /** Entra: the facts of one object (metadata only). */
-  | { type: 'entra/details'; kind: import('./entra.ts').EntraKind; id: string; appId?: string };
+  | { type: 'entra/details'; kind: import('./entra.ts').EntraKind; id: string; appId?: string }
+  | { type: 'pim/roles' };
 
 export type ArmMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

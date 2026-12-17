@@ -30,6 +30,7 @@ export const chromeData: PaletteData = {
   entraLookup: (guid) => bg({ type: 'entra/lookup', guid }),
   entraSearch: (q, kinds) => bg({ type: 'entra/search', q, kinds }),
   entraDetails: (o) => bg({ type: 'entra/details', kind: o.kind, id: o.id, appId: o.appId }),
+  pimRoles: () => bg({ type: 'pim/roles' }),
   onChange(cb) {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === 'sync' && changes.settings) cb('settings');

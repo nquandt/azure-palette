@@ -75,6 +75,18 @@ export async function mockEntraDetails(ctx: MockCtx, o: Pick<EntraObject, 'kind'
 
 export const entraMock: Mock = {
   arg(ctx: MockCtx, query: string): ArgResult | undefined {
+    if (/roleassignments/i.test(query) && /scope in \(/.test(query)) {
+      // Access here: assignments on the resource and above it.
+      const scopes = [...(/scope in \(([^)]*)\)/.exec(query)?.[1] ?? '').matchAll(/'([^']*)'/g)].map((m) => m[1]!);
+      const sub = scopes[1] ?? '/';
+      const rows = [
+        { scope: scopes[scopes.length - 1], roleName: 'Key Vault Secrets User', principalType: 'ServicePrincipal', roleId: '4633458b-17de-408a-b874-0445c86b69e6', principalId: '5a6b7c8d-0000-4000-8000-00000000b003' },
+        { scope: scopes[2] ?? sub, roleName: 'Contributor', principalType: 'Group', roleId: 'b24988ac-6180-42a0-ab88-20f7382dd24c', principalId: DIRECTORY.find((o) => o.kind === 'group')!.id },
+        { scope: sub, roleName: 'Owner', principalType: 'User', roleId: '8e3af657-a8ff-443c-a75c-2fe8c4bcb635', principalId: DIRECTORY.find((o) => o.kind === 'user')!.id },
+        { scope: sub, roleName: 'Reader', principalType: 'User', roleId: 'acdd72a7-3385-48ef-bd42-f606fba81ae7', principalId: '00000000-1111-4222-8333-444444444444' },
+      ];
+      return { rows, total: rows.length };
+    }
     if (/roleassignments/i.test(query)) {
       const principal = /principalId\) =~ '([0-9a-f-]+)'/.exec(query)?.[1] ?? '';
       const prod = Object.keys(ctx.subs)[0]!;

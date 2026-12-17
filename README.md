@@ -45,6 +45,22 @@ The rule: a short prefix filters the local index of Azure resources, and filters
 
 A word that starts a prefix (`gro`, `rg`, `type`) shows the prefix as a row after the first results. Enter types it. `?` shows all of this in the palette.
 
+**Pages.** A type name or a portal page name also lists the page. `storage accounts` shows **Browse all: Storage account**, `cost` shows **Go to Cost Management**. If no resource name has the text, the page goes first. `>` lists all the portal pages and all the types.
+
+### Access and PIM (read only)
+
+| Where                         | What it shows                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------- |
+| `pim`                         | Your eligible and active Azure resource roles, and links to the PIM pages that activate a role (Azure resources, Entra roles, groups). |
+| Tab → **Access here**         | Who has a role on the resource: on the resource, its group, its subscription and the root. Resource Graph `authorizationresources`. With the Entra permissions, names in place of IDs. |
+| Tab → **PIM: my roles here**  | Your PIM roles that apply to the resource. Enter opens PIM.                                         |
+
+These need no extra permission: the palette reads the role assignments with Resource Graph, and your PIM roles with ARM (`roleEligibilityScheduleInstances` and `roleAssignmentScheduleInstances`, `asTarget()`). The palette does not activate a role. PIM itself does that, in the portal. PIM needs Microsoft Entra ID P2 or Entra ID Governance in the tenant.
+
+### Subscriptions to index
+
+On the settings page (Resource index), clear **All subscriptions, new ones too** and select the subscriptions to index. In a large tenant, this keeps the index small. A new subscription then does not come into the index until you select it. IT can set the `syncSubscriptions` policy (comma-separated subscription IDs).
+
 Recently opened resources rank higher. With an empty query, the palette shows the resource of the current
 page (with its main actions) and your recent resources.
 

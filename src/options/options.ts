@@ -6,6 +6,7 @@ import type { AuthStatus, Capabilities, Settings } from '../shared/types.ts';
 import { type AskStatus, endpointOrigin, isAzureAiHost, setAskKey } from '../background/ask.ts';
 import type { SignInResult } from '../background/auth.ts';
 import { ADMIN_PERMS, GRAPH_ORIGIN, type GraphPerm } from '../shared/entra.ts';
+import { parseSubs } from '../shared/subs.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -291,6 +292,61 @@ async function renderAuth(): Promise<void> {
   ($('sync') as HTMLButtonElement).disabled = !status.signedIn;
 }
 
+/** The subscription choice: "all" or a list with checkboxes. Saves after a short pause, then syncs. */
+let subsTimer: ReturnType<typeof setTimeout> | undefined;
+async function renderSubs(): Promise<void> {
+  const [meta, s, managed] = await Promise.all([getMeta(), getSettings(), getManagedSettings()]);
+  const locked = managed.syncSubscriptions !== undefined;
+  const all = meta?.allSubscriptions ?? meta?.subscriptions ?? {};
+  const counts = meta?.subCounts ?? {};
+  const chosen = new Set(parseSubs(s.syncSubscriptions));
+  const allBox = $<HTMLInputElement>('subs-all');
+  allBox.checked = chosen.size === 0;
+  allBox.disabled = locked;
+  $('subs-pick').hidden = allBox.checked;
+  const list = $('subs-list');
+  const ids = Object.keys(all).sort((a, b) => all[a]!.localeCompare(all[b]!));
+  list.replaceChildren(
+    ...ids.map((id) => {
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = id.toLowerCase();
+      box.checked = chosen.has(id.toLowerCase());
+      box.disabled = locked;
+      const name = document.createElement('span');
+      name.textContent = all[id]!;
+      name.title = id;
+      const n = document.createElement('span');
+      n.textContent = counts[id] !== undefined ? `${counts[id]!.toLocaleString()} resources` : '';
+      const l = document.createElement('label');
+      l.className = 'check';
+      l.dataset.name = all[id]!.toLowerCase();
+      l.append(box, name, n);
+      return l;
+    }),
+  );
+  if (!ids.length) list.textContent = 'Sign in and refresh the index to see your subscriptions.';
+  $('subs-info').textContent = locked
+    ? 'Set by your organization.'
+    : 'The palette searches only the subscriptions in the index. You can still open any resource from its page.';
+}
+
+function saveSubs(): void {
+  const all = $<HTMLInputElement>('subs-all').checked;
+  const picked = [...document.querySelectorAll<HTMLInputElement>('#subs-list input:checked')].map((b) => b.value);
+  clearTimeout(subsTimer);
+  if (!all && !picked.length) {
+    $('subs-info').textContent = 'Select one subscription or more. Until then, the index keeps all of them.';
+    return;
+  }
+  clearTimeout(subsTimer);
+  subsTimer = setTimeout(async () => {
+    await save({ syncSubscriptions: all ? '' : picked.join(',') });
+    $('subs-info').textContent = `Saved: ${all ? 'all subscriptions' : `${picked.length} subscription${picked.length === 1 ? '' : 's'}`}. The index refreshes now.`;
+    bg({ type: 'sync/start' }).catch(() => renderIndex());
+  }, 1200);
+}
+
 async function renderIndex(): Promise<void> {
   const [meta, sync] = await Promise.all([getMeta(), getSyncStatus()]);
   $('index-info').textContent = meta
@@ -424,6 +480,21 @@ async function init(): Promise<void> {
   $('sync').addEventListener('click', () => {
     bg({ type: 'sync/start' }).catch(() => renderIndex());
   });
+  $('subs-all').addEventListener('change', () => {
+    $('subs-pick').hidden = $<HTMLInputElement>('subs-all').checked;
+    saveSubs();
+  });
+  $('subs-list').addEventListener('change', saveSubs);
+  $('subs-filter').addEventListener('input', () => {
+    const f = $<HTMLInputElement>('subs-filter').value.trim().toLowerCase();
+    document.querySelectorAll<HTMLElement>('#subs-list label').forEach((l) => (l.hidden = !!f && !(l.dataset.name ?? '').includes(f)));
+  });
+  for (const [id, on] of [['subs-select', true], ['subs-clear', false]] as const) {
+    $(id).addEventListener('click', () => {
+      document.querySelectorAll<HTMLInputElement>('#subs-list label:not([hidden]) input').forEach((b) => (b.checked = on));
+      saveSubs();
+    });
+  }
   $('clear').addEventListener('click', async () => {
     await bg({ type: 'index/clear' });
     renderIndex();
@@ -431,6 +502,7 @@ async function init(): Promise<void> {
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && (changes[K.meta] || changes[K.sync])) renderIndex();
+    if (area === 'local' && changes[K.meta]) renderSubs();
     if (area === 'local' && changes[K.auth]) {
       renderAuth();
       renderFeatures();
@@ -440,6 +512,7 @@ async function init(): Promise<void> {
 
   renderAuth();
   renderIndex();
+  renderSubs();
   renderPermissions();
   renderFeatures();
   renderAsk();

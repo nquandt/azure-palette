@@ -1,5 +1,5 @@
 /** Generic ARM and Resource Graph calls for the surfaces (src/palette/surfaces). */
-import type { ArgResult, ArmMethod, ArmResult } from '../shared/types.ts';
+import type { ArgResult, ArmMethod, ArmResult, PimRole } from '../shared/types.ts';
 import { ArmError, armErrorInfo } from '../shared/armError.ts';
 import { getAccessToken } from './auth.ts';
 import { argRequest } from './sync.ts';
@@ -65,6 +65,33 @@ export async function armRequest(method: ArmMethod, path: string, apiVersion: st
     const asyncUrl = res.headers.get('azure-asyncoperation') ?? res.headers.get('location') ?? undefined;
     return { status: res.status, body: json, asyncUrl: asyncUrl?.startsWith(`${ARM}/`) ? asyncUrl : undefined };
   }
+}
+
+/**
+ * The user's own PIM roles on Azure resources: eligible, and active now (activated).
+ * Read only, with the ARM token (no extra permission). Fixed URLs: no input goes in them.
+ */
+export async function pimRoles(): Promise<PimRole[]> {
+  const base = `${ARM}/providers/Microsoft.Authorization`;
+  const q = '?api-version=2020-10-01&$filter=asTarget()';
+  type Row = { properties?: { scope?: string; endDateTime?: string; assignmentType?: string; expandedProperties?: { scope?: { id?: string; displayName?: string }; roleDefinition?: { displayName?: string } } } };
+  const read = async (path: string): Promise<Row[]> => {
+    const r = await armRequest('GET', `${base}/${path}${q}`, '');
+    return ((r.body as { value?: Row[] } | null)?.value ?? []);
+  };
+  const [eligible, active] = await Promise.all([read('roleEligibilityScheduleInstances'), read('roleAssignmentScheduleInstances')]);
+  const row = (state: PimRole['state'], r: Row): PimRole => {
+    const p = r.properties ?? {};
+    const e = p.expandedProperties ?? {};
+    return {
+      state,
+      role: e.roleDefinition?.displayName ?? 'Role',
+      scope: e.scope?.id ?? p.scope ?? '',
+      scopeName: e.scope?.displayName ?? '',
+      ...(p.endDateTime ? { end: p.endDateTime } : {}),
+    };
+  };
+  return [...active.filter((r) => r.properties?.assignmentType === 'Activated').map((r) => row('active', r)), ...eligible.map((r) => row('eligible', r))];
 }
 
 /** A read-only Resource Graph query. Returns at most `top` rows (default 100, max 1000). */

@@ -2,7 +2,7 @@ import { iamUrl, resourceIdCandidates, resourceUrl, tenantDomainFromUrl } from '
 import { typeBadge, typeColor } from '../shared/resourceTypes.ts';
 import { DEFAULT_SETTINGS } from '../shared/settings.ts';
 import { type LogQuery, hasAppLogs, logQuery, logsPortalUrl } from '../shared/logs.ts';
-import type { ArgResult, ArmMethod, ArmResult, AuthStatus, Capabilities, IndexMeta, LogQueryResult, LogScope, RecentEntry, ResourceTuple, Settings, SyncStatus } from '../shared/types.ts';
+import type { ArgResult, ArmMethod, ArmResult, AuthStatus, Capabilities, IndexMeta, LogQueryResult, LogScope, PimRole, RecentEntry, ResourceTuple, Settings, SyncStatus } from '../shared/types.ts';
 import { type Command, type Env, type RunContext, browseCommands, portalCommands, resourceActions } from './commands.ts';
 import { type Intent, type Verb, parseIntent } from './intent.ts';
 import { type VerbScore, indexWords, isSure, missReport, semanticIntent, splitQuery } from './semantic.ts';
@@ -19,9 +19,12 @@ import { actSurface } from './surfaces/act.ts';
 import { type ActVerb, findAction } from './surfaces/act/catalog.ts';
 import type { Surface, SurfaceContext } from './surfaces/types.ts';
 import { logsSurface } from './surfaces/logs.ts';
-import { BUILTIN_ROLES, type EntraDetails, type EntraKind, type EntraObject, ENTRA_ORIGIN, KINDS_OF, KIND_LABEL, entraFromUrl, entraPrefix, guidOf, isEntraHost, roleAssignmentsQuery, searchText } from '../shared/entra.ts';
+import { BUILTIN_ROLES, accessQuery, isGuid as isGuidish, type EntraDetails, type EntraKind, type EntraObject, ENTRA_ORIGIN, KINDS_OF, KIND_BADGE, KIND_LABEL, entraFromUrl, entraPrefix, guidOf, isEntraHost, roleAssignmentsQuery, searchText } from '../shared/entra.ts';
 import { type EntraEnv, guidLinkCommands, objectCommand, objectGroups, rolesCommand } from './entra.ts';
 import { type Prefix, PREFIXES, prefixHints, tips } from './prefixes.ts';
+import { nameMatch } from './pages.ts';
+import { KNOWN_TYPES } from '../shared/resourceTypes.ts';
+import { hashUrl } from '../shared/portal.ts';
 
 /** Where the palette gets its data. The extension and the test harness each give one. */
 export interface PaletteData {
@@ -59,6 +62,8 @@ export interface PaletteData {
   entraSearch(q: string, kinds?: EntraKind[]): Promise<EntraObject[]>;
   /** Entra: the facts of one object (metadata only). */
   entraDetails(o: Pick<EntraObject, 'kind' | 'id' | 'appId'>): Promise<EntraDetails>;
+  /** PIM: the user's eligible and active Azure resource roles (read only). */
+  pimRoles(): Promise<PimRole[]>;
   onChange(cb: (what: DataChange) => void): void;
 }
 
@@ -595,7 +600,7 @@ export class Palette {
       const qa = applyAliases(q, this.aliases);
       const terms = parseQuery(qa);
       if (!terms.some((t) => !t.negate)) entries = this.homeView();
-      else entries = this.withPrefixHints(q, this.searchView(qa, terms));
+      else entries = this.withHints(q, this.searchView(qa, terms));
     }
     this.entries = entries;
     if (!keepSel || this.sel >= entries.length) this.sel = 0;
@@ -1209,15 +1214,183 @@ export class Palette {
     }));
   }
 
-  /** One word that starts a prefix ("gro", "rg", "type"): a hint row after the first results. */
-  private withPrefixHints(q: string, entries: Entry[]): Entry[] {
+  /**
+   * Pages that the words name ("container apps" → Browse all: Container App, "pim" → the PIM
+   * pages), and a prefix that a word starts ("gro" → group:). A full name and the prefixes go
+   * after the first 3 results, so Enter still opens the best resource; a partial name goes last.
+   */
+  private withHints(q: string, entries: Entry[]): Entry[] {
+    if (/[:'!^$>]/.test(q)) return entries;
+    const env = this.env();
+    const counts = new Map(this.typeCounts);
+    for (const t of KNOWN_TYPES) if (!counts.has(t)) counts.set(t, 0);
+    const pages: Array<{ cmd: Command; m: number }> = [];
+    for (const cmd of [this.pimCommand(), ...portalCommands(env)]) {
+      const m = nameMatch(q, cmd.title.replace(/^Go to /, ''), cmd.keywords);
+      if (m) pages.push({ cmd, m });
+    }
+    for (const cmd of browseCommands(env, counts)) {
+      if (cmd.id.startsWith('browse:microsoft.resources/')) continue;
+      const m = nameMatch(q, cmd.title.replace(/^Browse all: /, ''));
+      if (m) pages.push({ cmd, m });
+    }
+    const strong = pages.filter((p) => p.m === 2).slice(0, 5).map((p) => p.cmd);
+    const weak = pages.filter((p) => p.m === 1).slice(0, 3).map((p) => p.cmd);
     const hints = prefixHints(q).filter((p) => !p.entra || this.settings.entra);
-    if (!hints.length) return entries;
-    const rows: Entry[] = hints.map((p) => ({ kind: 'command', section: 'Search with a prefix', cmd: this.prefixCommand(p) }));
+    const mid: Entry[] = [
+      ...strong.map((cmd) => ({ kind: 'command' as const, section: 'Pages', cmd })),
+      ...hints.map((p) => ({ kind: 'command' as const, section: 'Search with a prefix', cmd: this.prefixCommand(p) })),
+    ];
+    const last: Entry[] = weak.map((cmd) => ({ kind: 'command' as const, section: 'Pages', cmd }));
+    if (!mid.length && !last.length) return entries;
+    // A full page name, and no resource name that has the typed text: the pages go first.
+    const flat = q.toLowerCase().replace(/[\s_-]+/g, '');
+    const literal = entries.some((e) => e.kind === 'resource' && e.item.name.toLowerCase().replace(/[\s_-]+/g, '').includes(flat));
+    if ((strong.length && !literal) || !entries.some((e) => e.kind === 'resource')) {
+      const pagesFirst = [...strong, ...weak].map((cmd) => ({ kind: 'command' as const, section: 'Pages', cmd }));
+      const tail = entries.map((e) => (e.section ? e : { ...e, section: 'Resources' }));
+      return [...pagesFirst, ...tail, ...mid.filter((e) => e.section !== 'Pages')];
+    }
     const at = Math.min(3, entries.length);
     // The rows after the hints need a heading of their own.
-    const rest = entries.slice(at).map((e) => (e.section ? e : { ...e, section: 'More results' }));
-    return [...entries.slice(0, at), ...rows, ...rest];
+    const rest = mid.length ? entries.slice(at).map((e) => (e.section ? e : { ...e, section: 'More results' })) : entries.slice(at);
+    return [...entries.slice(0, at), ...mid, ...rest, ...last];
+  }
+
+  /** "PIM: my Azure roles": a read-only lookup of the user's eligible and active roles. */
+  private pimCommand(target?: SearchItem): Command {
+    return {
+      id: target ? 'pim-here' : 'pim-mine',
+      title: target ? 'PIM: my roles here' : 'PIM: my Azure roles',
+      subtitle: target ? 'Your eligible and active roles that apply here · Enter on one opens PIM to activate it' : 'Eligible and active Azure resource roles · read only',
+      badge: 'PIM',
+      keywords: 'pim privileged identity management activate elevate jit eligible roles',
+      closes: false,
+      run: () => this.showPim(target),
+    };
+  }
+
+  /** The user's PIM roles (all, or the ones that apply to a resource). Enter opens PIM to activate. */
+  private async showPim(target?: SearchItem): Promise<void> {
+    const savedQuery = this.view?.savedQuery ?? this.savedQuery ?? this.input.value;
+    this.actionTarget = null;
+    const seq = ++this.viewSeq;
+    const label = target ? `PIM: ${target.name}` : 'PIM: my Azure roles';
+    this.view = { label, title: 'Privileged Identity Management', cmds: [this.info('pim-wait', 'Reading your PIM roles…')], savedQuery, enter: 'open PIM' };
+    this.input.value = '';
+    this.update();
+    const open = (hash: string) => (ctx: RunContext) => this.openUrl(hashUrl(this.azureOrigin(), hash), ctx);
+    const activate = open('#view/Microsoft_Azure_PIMCommon/ActivationMenuBlade/~/azurerbac');
+    let cmds: Command[] = [];
+    try {
+      const id = target?.id.toLowerCase();
+      const applies = (scope: string) => {
+        const s = scope.toLowerCase().replace(/\/+$/, '');
+        return !id || s === '' || id === s || id.startsWith(`${s}/`);
+      };
+      const roles = (await this.data.pimRoles()).filter((r) => applies(r.scope));
+      const when = (iso?: string) => {
+        if (!iso) return '';
+        const d = new Date(iso);
+        return d.getTime() - Date.now() < 86400e3 ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString();
+      };
+      cmds = roles.map((r, i) => ({
+        id: `pim:${i}`,
+        title: r.role,
+        subtitle: `${r.state === 'active' ? `Active${r.end ? ` until ${when(r.end)}` : ''}` : `Eligible${r.end ? ` until ${when(r.end)}` : ''}`} · ${r.scopeName || this.scopeLabel(r.scope)}`,
+        badge: r.state === 'active' ? '✓' : 'PIM',
+        keywords: `${r.state} ${r.scope}`,
+        opensPage: true,
+        run: r.state === 'active' ? open('#view/Microsoft_Azure_PIMCommon/ActivationMenuBlade/~/azurerbac') : activate,
+      }));
+      if (!cmds.length) cmds = [this.info('pim-none', target ? 'You have no eligible or active PIM role that applies here' : 'You have no eligible or active PIM roles on Azure resources')];
+    } catch (e) {
+      cmds = [this.info('pim-error', `Could not read PIM: ${(e as Error).message}`, 'PIM needs Microsoft Entra ID P2 or Governance in the tenant')];
+    }
+    cmds.push(
+      { id: 'pim-open-azure', title: 'Activate in PIM: Azure resource roles', badge: '↗', opensPage: true, run: activate },
+      { id: 'pim-open-entra', title: 'Activate in PIM: Microsoft Entra roles', badge: '↗', opensPage: true, run: open('#view/Microsoft_Azure_PIMCommon/ActivationMenuBlade/~/aadmigratedroles') },
+      { id: 'pim-open-groups', title: 'Activate in PIM: groups', badge: '↗', opensPage: true, run: open('#view/Microsoft_Azure_PIMCommon/ActivationMenuBlade/~/aadgroup') },
+    );
+    if (seq !== this.viewSeq || !this.view) return;
+    this.view = { ...this.view, cmds };
+    this.update(true);
+  }
+
+  /** Resource Tab action: who has access here (role assignments at this scope and above). */
+  private accessCommand(t: SearchItem): Command {
+    return {
+      id: 'access-here',
+      title: 'Access here',
+      subtitle: 'Who has a role here, also from the group and the subscription · Resource Graph',
+      badge: 'RB',
+      keywords: 'who access iam rbac roles assignments permissions principals',
+      closes: false,
+      run: () => this.showAccess(t),
+    };
+  }
+
+  private accessNames = new Map<string, EntraObject | null>();
+
+  private async showAccess(t: SearchItem): Promise<void> {
+    const savedQuery = this.savedQuery;
+    this.actionTarget = null;
+    const seq = ++this.viewSeq;
+    this.view = { label: `Access: ${t.name}`, title: 'Access here', cmds: [this.info('access-wait', 'Reading Resource Graph…')], savedQuery, enter: 'look up' };
+    this.input.value = '';
+    this.update();
+    let rows: Array<Record<string, unknown>> = [];
+    let error = '';
+    try {
+      try {
+        rows = (await this.data.argQuery(accessQuery(t.id), [t.sub], 1000)).rows;
+      } catch {
+        rows = (await this.data.argQuery(accessQuery(t.id, false), [t.sub], 1000)).rows;
+      }
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    if (seq !== this.viewSeq || !this.view) return;
+    const here = t.id.toLowerCase();
+    const tenant = this.env().tenantId;
+    const build = (): Command[] => {
+      if (error) return [this.info('access-error', `Resource Graph failed: ${error}`)];
+      const cmds: Command[] = rows.map((r, i) => {
+        const pid = String(r.principalId ?? '');
+        const o = this.accessNames.get(pid);
+        const scope = String(r.scope ?? '');
+        const role = String(r.roleName || BUILTIN_ROLES[String(r.roleId)] || `Role ${String(r.roleId)}`);
+        const from = scope === here ? 'this resource' : `from ${this.scopeLabel(scope)}`;
+        return {
+          id: `access:${i}`,
+          title: o ? o.name : pid,
+          subtitle: `${role} · ${from} · ${String(r.principalType || 'principal')}${o === null ? ' · Enter for the portal links' : ''}`,
+          badge: o ? KIND_BADGE[o.kind] : 'RB',
+          keywords: `${role} ${String(r.principalType)} ${scope}`,
+          closes: false,
+          run: () => (o ? this.showEntra(o) : this.setQuery(pid)),
+        };
+      });
+      if (!cmds.length) cmds.push(this.info('access-none', 'No role assignments here in the subscriptions that you can read', 'Management group assignments do not show here'));
+      cmds.push({ id: 'access-iam', title: 'Access control (IAM)', subtitle: 'Add, remove or check access in the portal', badge: '↗', opensPage: true, run: (ctx) => this.openUrl(iamUrl(this.azureOrigin(), tenant, t.id), ctx) });
+      return cmds;
+    };
+    this.view = { ...this.view, cmds: build() };
+    this.update(true);
+    // Names: Graph, if the user gave the permissions. At most 40 principals.
+    if (!this.settings.entra || !this.graphKinds().length) return;
+    const ids = [...new Set(rows.map((r) => String(r.principalId ?? '')).filter((x) => isGuidish(x) && !this.accessNames.has(x)))].slice(0, 40);
+    await Promise.all(
+      ids.map((pid) =>
+        this.data.entraLookup(pid).then(
+          (a) => this.accessNames.set(pid, a.objects.find((o) => o.id.toLowerCase() === pid.toLowerCase() && o.kind !== 'app') ?? null),
+          () => this.accessNames.set(pid, null),
+        ),
+      ),
+    );
+    if (seq !== this.viewSeq || !this.view) return;
+    this.view = { ...this.view, cmds: build() };
+    this.update(true);
   }
 
   /** The Entra object of the current page, in the home view. */
@@ -1482,7 +1655,7 @@ export class Palette {
     const env = this.env();
     const groups: Array<[string, Command[], SearchItem?]> = [];
     if (this.context) groups.push([`Current: ${this.context.name}`, resourceActions(env, this.context), this.context]);
-    groups.push(['Portal', portalCommands(env)]);
+    groups.push(['Portal', [...portalCommands(env), this.pimCommand()]]);
     groups.push(['Palette for Azure', this.extensionCommands()]);
     groups.push(['Browse by type', browseCommands(env, this.typeCounts)]);
     return this.filterCommands(groups, q);
@@ -1507,6 +1680,7 @@ export class Palette {
     const cmds = resourceActions(this.env(), t);
     if (hasLogs(t)) cmds.splice(4, 0, this.logCommand(t, true), this.logCommand(t, false));
     if (this.settings.entra && !t.type.startsWith('microsoft.resources/')) cmds.push(this.identityCommand(t));
+    cmds.push(this.accessCommand(t), this.pimCommand(t));
     return this.filterCommands([[`Actions: ${t.name}`, cmds, t]], q);
   }
 
@@ -1640,6 +1814,7 @@ export class Palette {
     row("'exact  ^start  end$", 'Exact substring, starts with, ends with');
     row('!test  !t:disk', 'Exclude matches');
     row(':', 'List all prefixes. Filters can be combined: t:keyvault s:prod e:prod');
+    row('storage accounts', 'A type or page name also lists its page: Browse all: Storage account, Go to Cost Management')
     if (this.settings.entra) {
       section('Search Entra ID (live, one prefix for each query)');
       for (const p of PREFIXES.filter((x) => x.entra)) row(p.example, p.text + also(p));
@@ -1653,6 +1828,10 @@ export class Palette {
     row('logs payments api', 'Log lines of the resource (results here if Log Analytics access is on)');
     row('errors orders prod 24h', 'Top errors. Times: 30m, 1h, 24h, 7d, today');
     row('iam kv-orders', 'Also: activity, tags, locks, copy id, open');
+    section('Access and PIM (read only)');
+    row('pim', 'Your eligible and active Azure roles, and the PIM pages to activate a role');
+    row('Tab → Access here', 'On a resource: who has a role there, also from the group and the subscription');
+    row('Tab → PIM: my roles here', 'On a resource: your PIM roles that apply there. Enter opens PIM to activate');
     if (this.settings.ai === 'local') row('why is orders prod failing', 'Free text: the small local model finds the action (Suggested by meaning)');
     section('Keys');
     row('↵', `Open (${this.settings.openIn === 'current' ? 'this tab' : 'new tab'})`);

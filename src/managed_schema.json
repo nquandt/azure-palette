@@ -113,6 +113,11 @@
       "title": "Entra ID lookups",
       "description": "Find app registrations, enterprise apps, users and groups by ID or name. Off means the palette makes no Microsoft Graph calls. Each user still consents to the Graph permissions.",
       "type": "boolean"
+    },
+    "syncSubscriptions": {
+      "title": "Subscriptions to index",
+      "description": "Subscription IDs, comma-separated. The palette indexes only these subscriptions. Empty means all subscriptions, new ones too.",
+      "type": "string"
     }
   }
 }

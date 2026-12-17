@@ -117,6 +117,9 @@ const LABELS: Record<string, string> = {
   'microsoft.monitor/accounts': 'Azure Monitor workspace',
 };
 
+/** The types that have a friendly label. */
+export const KNOWN_TYPES: string[] = Object.keys(LABELS);
+
 const cache = new Map<string, string>();
 
 export function typeLabel(type: string): string {

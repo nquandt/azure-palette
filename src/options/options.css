@@ -305,3 +305,20 @@ label.check.perm code {
 .perms .notice {
   margin: 12px 0 0;
 }
+
+.subs-pick {
+  margin: 6px 0 0 24px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.subs-list {
+  max-height: 260px;
+  overflow: auto;
+  margin-top: 6px;
+}
+.subs-list label.check span:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}

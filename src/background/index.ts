@@ -4,7 +4,7 @@ import { getSettings, onSettingsChanged } from '../shared/settings.ts';
 import { clearIndex, getMeta } from '../shared/storage.ts';
 import type { BgMessage, BgResponse, TabMessage } from '../shared/types.ts';
 import { aiRewrite } from './ai.ts';
-import { argQuery, armRequest } from './arm.ts';
+import { argQuery, armRequest, pimRoles } from './arm.ts';
 import { askChat } from './ask.ts';
 import { AuthError, authStatus, consentLogs, signIn, signOut } from './auth.ts';
 import { clearCapabilities, getCapabilities, logScope, queryLogs } from './caps.ts';
@@ -142,6 +142,8 @@ async function handle(msg: BgMessage, sender: chrome.runtime.MessageSender): Pro
       return lookupGuid(msg.guid);
     case 'entra/search':
       return searchEntra(msg.q, msg.kinds);
+    case 'pim/roles':
+      return pimRoles();
     case 'entra/details':
       return entraDetails({ kind: msg.kind, id: msg.id, appId: msg.appId });
   }

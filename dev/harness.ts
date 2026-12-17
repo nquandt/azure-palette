@@ -198,6 +198,17 @@ const data: PaletteData = {
   entraLookup: (guid) => mockEntraLookup(mockCtx, guid, readable()),
   entraSearch: (q, kinds) => mockEntraSearch(mockCtx, q, (kinds ?? ['app', 'sp', 'group', 'user']).filter((k) => readable().includes(k))),
   entraDetails: (o) => mockEntraDetails(mockCtx, o),
+  pimRoles: async () => {
+    mockCtx.log('ARM GET roleEligibilityScheduleInstances + roleAssignmentScheduleInstances asTarget()');
+    await new Promise((r) => setTimeout(r, 300));
+    const sub = '/subscriptions/11111111-1111-1111-1111-111111111111';
+    return [
+      { state: 'active', role: 'Contributor', scope: sub, scopeName: 'Contoso Production', end: new Date(Date.now() + 3 * 3600e3).toISOString() },
+      { state: 'eligible', role: 'Key Vault Secrets Officer', scope: `${sub}/resourceGroups/rg-orders-prod`, scopeName: 'rg-orders-prod', end: new Date(Date.now() + 90 * 86400e3).toISOString() },
+      { state: 'eligible', role: 'Owner', scope: sub, scopeName: 'Contoso Production' },
+      { state: 'eligible', role: 'Reader', scope: '/subscriptions/22222222-2222-2222-2222-222222222222', scopeName: 'Contoso Dev/Test' },
+    ];
+  },
   onChange: (cb) => listeners.push(cb),
 };
 

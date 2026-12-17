@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   askModel: '',
   askAuth: 'entra',
   entra: true,
+  syncSubscriptions: '',
 };
 
 const KEYS = Object.keys(DEFAULT_SETTINGS) as Array<keyof Settings>;

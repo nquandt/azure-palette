@@ -122,3 +122,36 @@ test('prefixHints: a word that starts a prefix', async () => {
   assert.deepEqual(p('orders api'), []);
   assert.deepEqual(p('rg:x'), []);
 });
+
+test('ancestorScopes: the resource, its parents, its group, its subscription, the root', async () => {
+  const { ancestorScopes, accessQuery } = await import('../src/shared/entra.ts');
+  const db = '/subscriptions/S1/resourceGroups/RG/providers/Microsoft.Sql/servers/srv/databases/db';
+  assert.deepEqual(ancestorScopes(db), [
+    '/',
+    '/subscriptions/s1',
+    '/subscriptions/s1/resourcegroups/rg',
+    '/subscriptions/s1/resourcegroups/rg/providers/microsoft.sql/servers/srv',
+    '/subscriptions/s1/resourcegroups/rg/providers/microsoft.sql/servers/srv/databases/db',
+  ]);
+  assert.deepEqual(ancestorScopes('/subscriptions/S1'), ['/', '/subscriptions/s1']);
+  assert.ok(!accessQuery("/subscriptions/s1/resourceGroups/a'b").includes("a'b"));
+});
+
+test('nameMatch: type and page names, plural or not', async () => {
+  const { nameMatch } = await import('../src/palette/pages.ts');
+  assert.equal(nameMatch('sql server', 'SQL server'), 2);
+  assert.equal(nameMatch('storage accounts', 'Storage account'), 2);
+  assert.equal(nameMatch('storage', 'Storage account'), 1);
+  assert.equal(nameMatch('pim', 'Privileged Identity Management', 'pim privileged'), 2);
+  assert.equal(nameMatch('orders api', 'API connection'), 0);
+  assert.equal(nameMatch('sq', 'SQL server'), 0);
+});
+
+test('parseSubs: GUIDs only, lower case, no duplicates', async () => {
+  const { parseSubs } = await import('../src/shared/subs.ts');
+  assert.deepEqual(parseSubs(''), []);
+  assert.deepEqual(parseSubs('AAAAAAAA-0000-4000-8000-000000000001, aaaaaaaa-0000-4000-8000-000000000001;bad bbbbbbbb-0000-4000-8000-000000000002'), [
+    'aaaaaaaa-0000-4000-8000-000000000001',
+    'bbbbbbbb-0000-4000-8000-000000000002',
+  ]);
+});
