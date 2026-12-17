@@ -1,7 +1,6 @@
 import type { ArgResult, ArmMethod, ArmResult } from '../../src/shared/types.ts';
 import { ArmError, armErrorInfo } from '../../src/shared/armError.ts';
 import { actMock } from './act.ts';
-import { askMock } from './ask.ts';
 import { entraMock } from './entra.ts';
 import { factsMock } from './facts.ts';
 import { formMock } from './form.ts';
@@ -9,7 +8,7 @@ import { logsMock } from './logs.ts';
 import { queryMock } from './query.ts';
 import type { MockCtx } from './types.ts';
 
-const MOCKS = [entraMock, factsMock, actMock, formMock, queryMock, askMock, logsMock];
+const MOCKS = [entraMock, factsMock, actMock, formMock, queryMock, logsMock];
 const wait = () => new Promise((r) => setTimeout(r, 250));
 
 export async function mockArm(ctx: MockCtx, method: ArmMethod, path: string, apiVersion: string, body?: unknown): Promise<ArmResult> {
@@ -36,12 +35,3 @@ export async function mockArg(ctx: MockCtx, query: string, subscriptions?: strin
   return { rows: [], total: 0 };
 }
 
-export async function mockAsk(ctx: MockCtx, request: unknown): Promise<unknown> {
-  ctx.log(`ASK ${JSON.stringify(request).slice(0, 300)}`);
-  await wait();
-  for (const m of MOCKS) {
-    const r = await m.ask?.(ctx, request);
-    if (r !== undefined) return r;
-  }
-  throw new Error('No mock for Ask');
-}

@@ -12,5 +12,4 @@ export interface MockCtx {
 export interface Mock {
   arm?(ctx: MockCtx, method: ArmMethod, path: string, apiVersion: string, body?: unknown): ArmResult | Promise<ArmResult> | undefined;
   arg?(ctx: MockCtx, query: string, subscriptions?: string[], top?: number): ArgResult | Promise<ArgResult> | undefined;
-  ask?(ctx: MockCtx, request: unknown): unknown | Promise<unknown> | undefined;
 }

@@ -47,12 +47,6 @@ export interface Settings {
   aiModelUrl: string;
   /** Words that the palette replaces before the search: "pmt = payments" lines. */
   aliases: string;
-  /** Ask: the team's model endpoint (Azure OpenAI resource URL or an OpenAI-compatible base URL). Empty: Ask is off. */
-  askEndpoint: string;
-  /** Ask: the deployment (Azure OpenAI) or model name. */
-  askModel: string;
-  /** Ask: 'entra' = Azure OpenAI with the user's Entra token; 'key' = an API key the user enters (kept in storage.local). */
-  askAuth: 'entra' | 'key';
   /** Entra ID lookups (app registrations, enterprise apps, users, groups). Off: no Microsoft Graph calls. */
   entra: boolean;
   /** Subscription IDs to index, comma-separated. Empty: all subscriptions, new ones too. */
@@ -173,8 +167,6 @@ export type BgMessage =
   | { type: 'arm/request'; method: ArmMethod; path: string; apiVersion: string; body?: unknown }
   /** A Resource Graph query (read-only). */
   | { type: 'arg/query'; query: string; subscriptions?: string[]; top?: number }
-  /** Ask: one request to the team's model. The shape belongs to src/background/ask.ts. */
-  | { type: 'ask/chat'; request: unknown }
   /** Entra: the objects with a GUID (object ID or app ID). */
   | { type: 'entra/lookup'; guid: string }
   /** Entra: objects whose name has the words. */

@@ -40,8 +40,7 @@ const noop = () => {};
 const ctx = {
   data: {} as SurfaceContext['data'],
   env: { origin: 'https://portal.azure.com', tenantId: '', open: noop, copy: noop, setQuery: noop, findById: () => undefined } as unknown as SurfaceContext['env'],
-  // Ask is on: it must still never open a live card.
-  settings: { ...DEFAULT_SETTINGS, askEndpoint: 'https://example.openai.azure.com', askModel: 'm' },
+  settings: DEFAULT_SETTINGS,
   items,
   search: (q: string, limit = 20) => searcher.search(parseQuery(q), limit).results.map((r) => r.item),
   subscriptions: subs,

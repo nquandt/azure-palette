@@ -232,43 +232,6 @@
             <button id="ai-remove" class="secondary" hidden>Remove the model</button>
           </div>
         </div>
-        <div class="feature" id="ask-feature">
-          <div class="grow">
-            <b>Ask (your team's model)</b>
-            <div class="muted">Type a question such as <i>why can't sam deploy to orders prod?</i> and select "Ask your team's model". The palette reads role assignments and the activity log with your token (read only) and your team's model explains the result. Off by default.</div>
-            <div class="muted">The question, the names and IDs of the matched resources and the read results go <b>only to the endpoint below</b>, and only when you run the Ask row. Nothing is sent while you type. The model never gets a token, and Ask makes no changes in Azure.</div>
-            <div class="grid">
-              <div class="wide">
-                <label for="askEndpoint">Endpoint</label>
-                <input id="askEndpoint" placeholder="https://contoso-ai.openai.azure.com" spellcheck="false" />
-                <small class="muted">An Azure OpenAI resource URL, or the base URL of an OpenAI-compatible API (it must answer <code>/chat/completions</code>).</small>
-              </div>
-              <div>
-                <label for="askAuth">Sign-in</label>
-                <select id="askAuth">
-                  <option value="entra">My Entra ID account (Azure OpenAI)</option>
-                  <option value="key">An API key</option>
-                </select>
-              </div>
-              <div>
-                <label for="askModel">Deployment or model</label>
-                <input id="askModel" placeholder="gpt-4o" spellcheck="false" />
-              </div>
-              <div class="wide" id="ask-key-row" hidden>
-                <label for="ask-key">API key</label>
-                <input id="ask-key" type="password" autocomplete="off" spellcheck="false" placeholder="Kept on this computer only" />
-                <small class="muted">Kept in this browser's local storage. It is not synced and not sent anywhere but the endpoint.</small>
-              </div>
-            </div>
-            <small id="ask-entra-help" class="muted">Your account needs the <b>Cognitive Services OpenAI User</b> role on the resource. The app registration needs the delegated permission <i>Azure Cognitive Services / user_impersonation</i>; if your organization blocks user consent, an admin must grant it.</small>
-            <div id="ask-state" class="state"></div>
-            <div id="ask-error" class="error" hidden></div>
-          </div>
-          <div class="col">
-            <button id="ask-save">Save and allow</button>
-            <button id="ask-off" class="secondary">Turn off</button>
-          </div>
-        </div>
       </section>
       <p id="saved" class="muted saved" hidden>Saved</p>
     </main>

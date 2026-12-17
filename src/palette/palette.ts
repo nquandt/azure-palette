@@ -54,8 +54,6 @@ export interface PaletteData {
   armRequest(method: ArmMethod, path: string, apiVersion: string, body?: unknown): Promise<ArmResult>;
   /** A read-only Resource Graph query. */
   argQuery(query: string, subscriptions?: string[], top?: number): Promise<ArgResult>;
-  /** Ask: one request to the team's model (shape: src/background/ask.ts). */
-  askChat(request: unknown): Promise<unknown>;
   /** Entra: the objects with a GUID; unread: the kinds without a Graph permission. */
   entraLookup(guid: string): Promise<{ objects: EntraObject[]; unread: EntraKind[] }>;
   /** Entra: objects whose name has the words. */
@@ -1051,7 +1049,7 @@ export class Palette {
     const ready = a === 'available';
     return {
       kind: 'command',
-      section: 'Ask',
+      section: 'On-device AI',
       cmd: {
         id: 'ai',
         title: `Interpret with on-device AI: ${q.trim()}`,

@@ -1,5 +1,5 @@
 /**
- * Secrets (tokens, the Ask API key) in IndexedDB of the extension origin.
+ * Secrets (tokens) in IndexedDB of the extension origin.
  *
  * Content scripts run in the page origin, so they cannot open this database.
  * chrome.storage.local is different: content scripts can read it. Only the

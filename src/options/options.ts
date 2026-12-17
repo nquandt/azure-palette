@@ -3,7 +3,6 @@ import { getManagedSettings, getSettings, saveSettings } from '../shared/setting
 import { K, getMeta, getSyncStatus } from '../shared/storage.ts';
 import { MODEL_BYTES, deleteModel, downloadModel as downloadLocal } from '../model/files.ts';
 import type { AuthStatus, Capabilities, Settings } from '../shared/types.ts';
-import { type AskStatus, endpointOrigin, isAzureAiHost, setAskKey } from '../background/ask.ts';
 import type { SignInResult } from '../background/auth.ts';
 import { ADMIN_PERMS, GRAPH_ORIGIN, type GraphPerm } from '../shared/entra.ts';
 import { parseSubs } from '../shared/subs.ts';
@@ -163,102 +162,6 @@ async function downloadModel(): Promise<void> {
   });
   s.destroy();
   renderFeatures();
-}
-
-/** Ask: shows the state (endpoint allowed, key saved, consent given). */
-async function renderAsk(): Promise<void> {
-  const s = await getSettings();
-  const mode = $<HTMLSelectElement>('askAuth').value;
-  $('ask-key-row').hidden = mode !== 'key';
-  $('ask-entra-help').hidden = mode !== 'entra';
-  const el = $('ask-state');
-  el.dataset.on = 'false';
-  if (!s.askEndpoint.trim()) {
-    el.textContent = 'Off. Enter the endpoint and click "Save and allow".';
-    return;
-  }
-  const st = await bg<AskStatus>({ type: 'ask/chat', request: { status: true } }).catch(() => undefined);
-  const where = (() => {
-    try {
-      return new URL(s.askEndpoint).host;
-    } catch {
-      return s.askEndpoint;
-    }
-  })();
-  $<HTMLInputElement>('ask-key').placeholder = st?.hasKey ? 'Saved. Enter a new key to change it.' : 'Kept on this computer only';
-  if (!st) el.textContent = 'Unknown state.';
-  else if (!st.permission) el.textContent = `Off. Click "Save and allow" so the browser can reach ${where}.`;
-  else if (s.askAuth === 'key' && !st.hasKey) el.textContent = 'Off. Enter the API key and click "Save and allow".';
-  else if (s.askAuth === 'entra' && st.consent === 'needs-consent') el.textContent = 'Off. Click "Save and allow" to give consent to Azure Cognitive Services (user_impersonation).';
-  else if (s.askAuth === 'entra' && st.consent !== 'granted') el.textContent = 'Sign in first.';
-  else {
-    el.textContent = `On. Questions go to ${where} only.`;
-    el.dataset.on = 'true';
-  }
-}
-
-function initAsk(s: Settings): void {
-  const endpoint = $<HTMLInputElement>('askEndpoint');
-  const model = $<HTMLInputElement>('askModel');
-  const mode = $<HTMLSelectElement>('askAuth');
-  const key = $<HTMLInputElement>('ask-key');
-  endpoint.value = s.askEndpoint;
-  model.value = s.askModel;
-  mode.value = s.askAuth;
-  mode.addEventListener('change', () => renderAsk());
-  const fail = (msg: string) => {
-    $('ask-error').textContent = msg;
-    $('ask-error').hidden = false;
-  };
-
-  $('ask-save').addEventListener('click', async () => {
-    $('ask-error').hidden = true;
-    const url = endpoint.value.trim();
-    let origin: string;
-    try {
-      origin = endpointOrigin(url);
-    } catch (e) {
-      fail((e as Error).message);
-      return;
-    }
-    if (mode.value === 'entra' && !isAzureAiHost(new URL(origin).hostname)) {
-      // The Entra token is for Azure only. Another endpoint needs an API key.
-      mode.value = 'key';
-      renderAsk();
-      fail(`${new URL(origin).host} is not an Azure OpenAI host, so it cannot use your Entra sign-in. Enter its API key, then click again.`);
-      return;
-    }
-    // The permission request must come first: it needs the click. Only this one origin.
-    const ok = await chrome.permissions.request({ origins: [`${origin}/*`] }).catch((e: Error) => {
-      fail(e.message);
-      return false;
-    });
-    const auth = mode.value === 'key' ? 'key' : 'entra';
-    await save({ askEndpoint: url, askModel: model.value.trim(), askAuth: auth });
-    if (key.value.trim()) {
-      await setAskKey(key.value.trim());
-      key.value = '';
-    }
-    if (ok && auth === 'entra') {
-      const st = await bg<AskStatus>({ type: 'ask/chat', request: { status: true } }).catch(() => undefined);
-      if (st?.consent !== 'granted') await bg({ type: 'ask/chat', request: { consent: true } }).catch((e: Error) => fail(e.message));
-    }
-    renderAsk();
-  });
-
-  $('ask-off').addEventListener('click', async () => {
-    $('ask-error').hidden = true;
-    const old = (await getSettings()).askEndpoint;
-    await save({ askEndpoint: '' });
-    await setAskKey('');
-    endpoint.value = '';
-    try {
-      await chrome.permissions.remove({ origins: [`${endpointOrigin(old)}/*`] });
-    } catch {
-      // no endpoint, or the browser keeps the permission
-    }
-    renderAsk();
-  });
 }
 
 function timeAgo(ms: number): string {
@@ -434,7 +337,6 @@ async function init(): Promise<void> {
     renderFeatures();
   });
 
-  initAsk(s);
 
   $('shortcuts').addEventListener('click', (e) => {
     e.preventDefault();
@@ -506,7 +408,6 @@ async function init(): Promise<void> {
     if (area === 'local' && changes[K.auth]) {
       renderAuth();
       renderFeatures();
-      renderAsk();
     }
   });
 
@@ -515,7 +416,6 @@ async function init(): Promise<void> {
   renderSubs();
   renderPermissions();
   renderFeatures();
-  renderAsk();
   setInterval(renderIndex, 30_000);
 }
 

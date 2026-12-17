@@ -4,7 +4,7 @@ import { type DataChange, Palette, type PaletteData } from '../src/palette/palet
 import { DEFAULT_SETTINGS } from '../src/shared/settings.ts';
 import type { AuthStatus, Capabilities, IndexMeta, RecentEntry, ResourceTuple, Settings } from '../src/shared/types.ts';
 import { packTags } from '../src/palette/enrich.ts';
-import { mockArg, mockArm, mockAsk } from './mocks/index.ts';
+import { mockArg, mockArm } from './mocks/index.ts';
 import { mockEntraDetails, mockEntraLookup, mockEntraSearch } from './mocks/entra.ts';
 import { KINDS_OF, type EntraKind } from '../src/shared/entra.ts';
 import { estateRows } from '../test/fixtures/estate.ts';
@@ -103,12 +103,6 @@ const logEl = document.getElementById('log')!;
 const log = (s: string) => (logEl.textContent = `${s}\n${logEl.textContent}`);
 
 const mockCtx: MockCtx = { rows, subs, log: (s) => log(s) };
-// ?ask=1 turns Ask on with a mock endpoint.
-// ?actions=assume&assumeAt=medium: the assume action setting.
-if (params.get('actions') === 'assume') settings = { ...settings, actions: 'assume', assumeAt: (params.get('assumeAt') as Settings['assumeAt']) ?? 'high' };
-// ?cards=tab&cardsAt=low: the cards setting.
-if (params.get('cards') || params.get('cardsAt')) settings = { ...settings, cards: (params.get('cards') as Settings['cards']) ?? 'assume', cardsAt: (params.get('cardsAt') as Settings['cardsAt']) ?? 'high' };
-if (params.get('ask')) settings = { ...settings, askEndpoint: 'https://mock.openai.azure.com', askModel: 'gpt-mock' };
 
 const data: PaletteData = {
   loadIndex: async () => ({ meta, rows }),
@@ -194,7 +188,6 @@ const data: PaletteData = {
   },
   armRequest: (method, path, apiVersion, body) => mockArm(mockCtx, method, path, apiVersion, body),
   argQuery: (query, subscriptions, top) => mockArg(mockCtx, query, subscriptions, top),
-  askChat: (request) => mockAsk(mockCtx, request),
   entraLookup: (guid) => mockEntraLookup(mockCtx, guid, readable()),
   entraSearch: (q, kinds) => mockEntraSearch(mockCtx, q, (kinds ?? ['app', 'sp', 'group', 'user']).filter((k) => readable().includes(k))),
   entraDetails: (o) => mockEntraDetails(mockCtx, o),

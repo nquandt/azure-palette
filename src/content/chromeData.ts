@@ -26,7 +26,6 @@ export const chromeData: PaletteData = {
   classify: (text) => bg<VerbScore>({ type: 'ai/classify', text }),
   armRequest: (method, path, apiVersion, body) => bg<ArmResult>({ type: 'arm/request', method, path, apiVersion, body }),
   argQuery: (query, subscriptions, top) => bg<ArgResult>({ type: 'arg/query', query, subscriptions, top }),
-  askChat: (request) => bg<unknown>({ type: 'ask/chat', request }),
   entraLookup: (guid) => bg({ type: 'entra/lookup', guid }),
   entraSearch: (q, kinds) => bg({ type: 'entra/search', q, kinds }),
   entraDetails: (o) => bg({ type: 'entra/details', kind: o.kind, id: o.id, appId: o.appId }),

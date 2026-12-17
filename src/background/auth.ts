@@ -13,12 +13,10 @@ import type { AuthStatus } from '../shared/types.ts';
 
 const AUTHORITY = 'https://login.microsoftonline.com';
 /** The APIs the extension calls. ARM is always necessary; the others are optional features. */
-export type Api = 'arm' | 'logs' | 'ask' | 'graph';
+export type Api = 'arm' | 'logs' | 'graph';
 const API_SCOPE: Record<Api, string> = {
   arm: 'https://management.azure.com/user_impersonation',
   logs: 'https://api.loganalytics.io/Data.Read',
-  // Ask in 'entra' mode: Azure OpenAI (Azure AI services) with the user's own token.
-  ask: 'https://cognitiveservices.azure.com/user_impersonation',
   // Entra lookups: .default gives a token with each Graph permission that the user or an admin
   // granted (see GRAPH_SCOPE). The palette checks the token's "scp" claim for what it can read.
   graph: 'https://graph.microsoft.com/.default',
@@ -216,12 +214,6 @@ async function authorize(interactive: boolean, loginHint?: string, api: Api = 'a
 export async function consentLogs(): Promise<void> {
   const s = await load();
   await authorize(true, s.account, 'logs');
-}
-
-/** Asks the user to consent to Azure AI services (Azure OpenAI) for Ask. */
-export async function consentAsk(): Promise<void> {
-  const s = await load();
-  await authorize(true, s.account, 'ask');
 }
 
 /** Asks the user (or an admin) to consent to Microsoft Graph read permissions. */

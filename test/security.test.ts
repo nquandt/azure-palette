@@ -2,9 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { trustedSender } from '../src/background/senders.ts';
 import { isArmPath } from '../src/background/arm.ts';
-import { isAzureAiHost } from '../src/background/ask.ts';
 import { CONFIRM_DELAY_MS, confirmGate } from '../src/palette/surfaces/confirm.ts';
-import { copyLabel } from '../src/palette/surfaces/ask.ts';
 
 const ID = 'abcdefghijklmnopabcdefghijklmnop';
 const ORIGIN = `chrome-extension://${ID}/`;
@@ -22,7 +20,7 @@ test('trustedSender: extension pages (settings in a tab, offscreen model)', () =
 test('trustedSender: an iframe may only toggle the palette', () => {
   const frame = { id: ID, frameId: 7, url: 'https://x.reactblade.portal.azure.net/blade', tab: portalTab };
   assert.ok(trustedSender('palette/toggle', frame, ID, ORIGIN));
-  for (const type of ['arm/request', 'tabs/open', 'logs/scope', 'ask/chat', 'auth/signOut', 'arg/query']) {
+  for (const type of ['arm/request', 'tabs/open', 'logs/scope', 'auth/signOut', 'arg/query']) {
     assert.equal(trustedSender(type, frame, ID, ORIGIN), false, type);
   }
 });
@@ -53,14 +51,6 @@ test('isArmPath: only management paths, no host or encoding tricks', () => {
   }
 });
 
-test('isAzureAiHost: the Entra token goes only to Azure AI hosts', () => {
-  assert.ok(isAzureAiHost('team.openai.azure.com'));
-  assert.ok(isAzureAiHost('team.cognitiveservices.azure.com'));
-  assert.ok(isAzureAiHost('team.services.ai.azure.com'));
-  for (const bad of ['api.openai.com', 'localhost', 'openai.azure.com.evil.example', 'evil-openai.azure.com.example']) {
-    assert.equal(isAzureAiHost(bad), false, bad);
-  }
-});
 
 test('confirmGate: a held Enter or a fast second Enter does not confirm', () => {
   let now = 1000;
@@ -75,7 +65,3 @@ test('confirmGate: a held Enter or a fast second Enter does not confirm', () => 
   assert.ok(gate.allows({}));
 });
 
-test('copyLabel: a copy button always says that it copies', () => {
-  assert.equal(copyLabel('Copy KQL'), 'Copy KQL');
-  assert.equal(copyLabel('Open IAM'), 'Copy: Open IAM');
-});

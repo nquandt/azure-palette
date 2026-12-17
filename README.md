@@ -171,10 +171,10 @@ background.js (service worker)        content.js (portal top frame)            f
               index:meta + index:<gen>:<n> chunks of 5000 tuples
 ```
 
-- **Trust boundaries:** tokens and the Ask key are in IndexedDB of the extension origin (`src/shared/secrets.ts`), which content scripts cannot open.
+- **Trust boundaries:** tokens are in IndexedDB of the extension origin (`src/shared/secrets.ts`), which content scripts cannot open.
   The background accepts messages only from extension pages and from the top frame of a portal tab. `frame.js` runs only in iframes on
   Microsoft portal hosts (`*.portal.azure.net`, `*.ext.azure.com`, `sandboxes.azure.com`), and from there the background accepts only `palette/toggle`.
-  ARM tokens go only to `management.azure.com` paths under `/subscriptions`, `/providers` or `/tenants`. The Entra token for Ask goes only to Azure AI hosts.
+  ARM tokens go only to `management.azure.com` paths under `/subscriptions`, `/providers` or `/tenants`.
   A write needs a confirm: a held Enter, or a second Enter within 400 ms of the confirm step, does not confirm.
 
 - **Index:** two Resource Graph queries (`resourcecontainers` for subscriptions and groups, then `resources`).
@@ -245,7 +245,7 @@ Settings → **Cards (restart, create, query)**:
 | Fairly sure | A lower bar and a smaller margin. |
 | Guessing | The lowest bar. `restart orders` opens the card for the first app and lists the others. Plain searches still give no card. |
 
-A card never writes while it is a preview. Ask never opens by itself, because it sends your text to a model.
+A card never writes while it is a preview.
 
 ### Actions: Tab or assume
 
@@ -278,7 +278,7 @@ Some text opens a card in the palette. The card shows what will happen before an
 | `requests per minute in the last hour for orders api`, `cpu orders web 24h` | **Facts.** The Azure Monitor metric: a chart, latest, average, max and total. |
 | `errors payments api prod` (with log access) | **Logs.** The count, the trend from the hour before, a chart, the top messages, and links to resources they name. |
 
-**Live cards.** When the palette is sure which card you want, the card opens under the input while you type, after a short pause. Enter opens the card, ↓ goes to the results, and Esc hides the card. When the palette is not sure, no card opens, and you see only the normal results. Each card sets its own bar (`previewAt`); see `src/palette/surfaces/route.ts`. A live card reads from Azure but never writes. Ask never opens as a live card.
+**Live cards.** When the palette is sure which card you want, the card opens under the input while you type, after a short pause. Enter opens the card, ↓ goes to the results, and Esc hides the card. When the palette is not sure, no card opens, and you see only the normal results. Each card sets its own bar (`previewAt`); see `src/palette/surfaces/route.ts`. A live card reads from Azure but never writes.
 
 **When a call fails.** The card shows the ARM error code and message, a hint (for example "a lock blocks it" or "you need a role"), the inner details, and the request and correlation IDs. Copy error report puts all of it in the clipboard as plain text. Open the resource goes to the blade where you can do it by hand.
 
@@ -321,16 +321,6 @@ Set these managed settings (policy):
 | `aiModelUrl` | Optional. A folder URL with a copy of the model files, for example in your own blob storage. Empty: Hugging Face, at the pinned commit. |
 
 A copy must contain the same files at the same paths (`config.json`, `tokenizer.json`, `tokenizer_config.json`, `onnx/model_quantized.onnx`), and its server must allow CORS. Each user still clicks **Download the model** one time. The files must be identical, because the extension checks the built-in hashes.
-
-### Ask (your team's model)
-
-Off by default. Type a question, for example `why can't sam deploy to orders prod?`, and select **Ask your team's model**. The model asks for read-only data (role assignments, deny assignments, the activity log, a resource, a Resource Graph query). The palette checks each call (the scope must be in a subscription of your index), runs it with your token, makes the result small, and sends it back. Then it shows the answer, the fix steps, the calls it was based on, and buttons (open a portal page of an indexed resource, or copy a command). The palette builds the links, not the model.
-
-- **What is sent, and where.** Only to the endpoint that you or IT set, and only when you run the Ask row (nothing while you type): the question, the IDs, names and types of up to 8 matched resources, and the read results. The model never gets a token. Ask makes no changes in Azure. Nothing goes to Palette for Azure.
-- **Set it up.** In the settings (Features → Ask), enter the endpoint and the deployment or model, then click **Save and allow**. The browser asks to allow that one host.
-  - **My Entra ID account**: Azure OpenAI (`https://<name>.openai.azure.com`). Entra ID asks for consent to *Azure Cognitive Services / user_impersonation*, and your account needs the **Cognitive Services OpenAI User** role on the resource.
-  - **An API key**: Azure OpenAI (`api-key` header) or any OpenAI-compatible API (`<base URL>/chat/completions` with a Bearer key). The key stays on the device, in the extension's own IndexedDB (not synced, not in policy).
-- **For a team**: set the policy keys `askEndpoint`, `askModel` and `askAuth`.
 
 ## Next steps
 

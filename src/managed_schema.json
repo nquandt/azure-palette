@@ -90,25 +90,6 @@
       "description": "Words that the palette replaces before the search, one 'word = replacement' per line or separated by commas. For example: pmt = payments, ord = orders.",
       "type": "string"
     },
-    "askEndpoint": {
-      "title": "Ask: model endpoint",
-      "description": "The team's model for Ask: an Azure OpenAI resource URL (https://<name>.openai.azure.com) or the base URL of an OpenAI-compatible API. Empty means Ask is off. The question, matched resource names and IDs, and read-only results go only to this endpoint. Each user still allows the host once on the settings page.",
-      "type": "string"
-    },
-    "askModel": {
-      "title": "Ask: deployment or model",
-      "description": "The Azure OpenAI deployment name, or the model name for an OpenAI-compatible API.",
-      "type": "string"
-    },
-    "askAuth": {
-      "title": "Ask: sign-in",
-      "description": "'entra' uses the user's Entra ID token for Azure OpenAI (the user needs the Cognitive Services OpenAI User role). 'key' uses an API key that each user enters on the settings page. Keys are never set by policy.",
-      "type": "string",
-      "enum": [
-        "entra",
-        "key"
-      ]
-    },
     "entra": {
       "title": "Entra ID lookups",
       "description": "Find app registrations, enterprise apps, users and groups by ID or name. Off means the palette makes no Microsoft Graph calls. Each user still consents to the Graph permissions.",

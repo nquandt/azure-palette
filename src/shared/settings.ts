@@ -16,9 +16,6 @@ export const DEFAULT_SETTINGS: Settings = {
   ai: 'off',
   aiModelUrl: '',
   aliases: '',
-  askEndpoint: '',
-  askModel: '',
-  askAuth: 'entra',
   entra: true,
   syncSubscriptions: '',
 };

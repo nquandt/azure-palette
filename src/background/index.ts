@@ -5,7 +5,6 @@ import { clearIndex, getMeta } from '../shared/storage.ts';
 import type { BgMessage, BgResponse, TabMessage } from '../shared/types.ts';
 import { aiRewrite } from './ai.ts';
 import { argQuery, armRequest, pimRoles } from './arm.ts';
-import { askChat } from './ask.ts';
 import { AuthError, authStatus, consentLogs, signIn, signOut } from './auth.ts';
 import { clearCapabilities, getCapabilities, logScope, queryLogs } from './caps.ts';
 import { clearGraphMemo, entraDetails, lookupGuid, searchEntra } from './graph.ts';
@@ -136,8 +135,6 @@ async function handle(msg: BgMessage, sender: chrome.runtime.MessageSender): Pro
       return armRequest(msg.method, msg.path, msg.apiVersion, msg.body);
     case 'arg/query':
       return argQuery(msg.query, msg.subscriptions, msg.top);
-    case 'ask/chat':
-      return askChat(msg.request);
     case 'entra/lookup':
       return lookupGuid(msg.guid);
     case 'entra/search':

@@ -254,13 +254,9 @@ progress#ai-progress {
   accent-color: var(--accent, #0078d4);
 }
 
-/* Ask (your team's model) */
 .feature .grow {
   flex: 1;
   min-width: 0;
-}
-#ask-feature .grid {
-  margin-top: 4px;
 }
 
 /* Section 2: the permissions to ask for at sign-in. */
