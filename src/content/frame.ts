@@ -1,6 +1,5 @@
 /**
- * Content script for iframes in the portal: blades (*.portal.azure.net,
- * *.ext.azure.com) and embedded products (sandboxes.azure.com). It matches only
+ * Content script for iframes in the portal: blades (*.portal.azure.net) and embedded products (sandboxes.azure.com). It matches only
  * these Microsoft hosts, not all of *.azure.com: customers control some
  * subdomains there (for example *.cloudapp.azure.com). Add a new embedded host
  * to the manifest when Azure adds one. The background accepts only

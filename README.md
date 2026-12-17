@@ -5,7 +5,7 @@ groups and subscriptions from Azure Resource Graph into a local index. Then it f
 with fzf-style fuzzy search.
 
 Palette for Azure is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.
-It has no telemetry. See the [privacy policy](PRIVACY.md).
+It has no telemetry. See the [privacy policy](PRIVACY.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 - **Open:** `Ctrl+Shift+K` (`⌘⇧K` on macOS) anywhere in the browser, or `Ctrl+K` / `⌘K` in the portal.
 - **Search:** type a few letters of the name. Initials work (`fdp` → `front-door-prod`).
@@ -145,8 +145,8 @@ Open the settings (the toolbar icon on a page that is not the portal, or `>setti
 ### Managed setup (for IT)
 
 An organization can install and configure the extension for all users with browser policy, so users do nothing.
-Settings from policy have priority, and the settings page shows them as locked. The keys are in
-`src/managed_schema.json`: `clientId`, `tenant`, `openIn`, `theme`, `syncIntervalMinutes`, `maxResults`, `pageHotkey`, `facts`.
+Settings from policy have priority, and the settings page shows them as locked. For all the keys, their types and
+their descriptions, see [`src/managed_schema.json`](src/managed_schema.json). The most common keys are `clientId` and `tenant`.
 
 - **Chrome / Edge:** `ExtensionInstallForcelist` installs the extension, and the `3rdparty` → `extensions` →
   `<extension id>` policy sets the values (Group Policy, Intune or a JSON policy file).
@@ -173,7 +173,7 @@ background.js (service worker)        content.js (portal top frame)            f
 
 - **Trust boundaries:** tokens are in IndexedDB of the extension origin (`src/shared/secrets.ts`), which content scripts cannot open.
   The background accepts messages only from extension pages and from the top frame of a portal tab. `frame.js` runs only in iframes on
-  Microsoft portal hosts (`*.portal.azure.net`, `*.ext.azure.com`, `sandboxes.azure.com`), and from there the background accepts only `palette/toggle`.
+  Microsoft portal hosts (`*.portal.azure.net`, `sandboxes.azure.com`), and from there the background accepts only `palette/toggle`.
   ARM tokens go only to `management.azure.com` paths under `/subscriptions`, `/providers` or `/tenants`.
   A write needs a confirm: a held Enter, or a second Enter within 400 ms of the confirm step, does not confirm.
 

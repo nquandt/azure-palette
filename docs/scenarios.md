@@ -1,6 +1,8 @@
 # Scenarios: what people do in the Azure portal, and the next cards
 
-Status: exploration, December 2026. Nothing here is built yet. It plans the next cards (intent surfaces) after Act, Create, Query, Logs and Ask.
+Status: exploration, December 2026. Nothing here is built yet. It plans the next cards (intent surfaces) after Act, Create, Query and Logs.
+
+Note: the Ask card (a team model with read-only tools) was removed before the first release (commit 808fafa). The rows below that name Ask are kept as history; they are not plans.
 
 ## What exists today (the baseline)
 
@@ -12,10 +14,9 @@ Status: exploration, December 2026. Nothing here is built yet. It plans the next
 | Create card | Storage account, Key Vault, resource group. Guesses name, region, SKU, tags. Copy az / Bicep. | `surfaces/form.ts`, `form/catalog.ts` |
 | Query card | Resource Graph: type, env, tags (missing / set / equal), location, RG, name, unattached, power state, count by. "Add tag to all" (PATCH). | `surfaces/query.ts`, `query/grammar.ts` |
 | Logs card | Count, trend, chart, top messages from Log Analytics (needs the optional `Data.Read` consent). | `surfaces/logs.ts` |
-| Ask | Team model with read-only tools: role assignments, deny assignments, activity log, get resource, Resource Graph. | `surfaces/ask.ts`, `ask/logic.ts` |
 | Local model | Maps free text to the intent verbs (`VERB_EXAMPLES`). | `src/palette/semantic.ts` |
 
-Permissions today: ARM `user_impersonation` (management.azure.com), optional Log Analytics `Data.Read`, and for Ask the Cognitive Services scope or an API key. Azure RBAC still decides what each user can read or change.
+Permissions today: ARM `user_impersonation` (management.azure.com), optional Log Analytics `Data.Read`, and optional Microsoft Graph read scopes for Entra lookups. Azure RBAC still decides what each user can read or change.
 
 Legend used below:
 

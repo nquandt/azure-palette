@@ -86,7 +86,6 @@
         "https://*.portal.azure.com/*",
         "https://entra.microsoft.com/*",
         "https://*.portal.azure.net/*",
-        "https://*.ext.azure.com/*",
         "https://sandboxes.azure.com/*"
       ],
       "js": [
