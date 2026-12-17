@@ -156,3 +156,16 @@ test('portal links use the form the portal uses', () => {
   assert.equal(tenantDomainFromUrl('https://portal.azure.com/#@12345678-90ab-cdef-1234-567890abcdef/resource/x'), undefined);
   assert.equal(tenantDomainFromUrl('https://portal.azure.com/#home'), undefined);
 });
+
+test('a filter-only query ranks the resource group or subscription that it names first', () => {
+  const rgRow: ResourceTuple = [`/subscriptions/${SUB}/resourceGroups/rg-orders`, 'rg-orders', 'microsoft.resources/subscriptions/resourcegroups', 'rg-orders', SUB, 'eastus', ''];
+  const subRow: ResourceTuple = [`/subscriptions/${SUB}`, 'Contoso Production', 'microsoft.resources/subscriptions', '', SUB, '', ''];
+  const s = new Searcher();
+  s.setItems([...rows, rgRow, subRow].map((r) => toSearchItem(r, subs)));
+  const top = (q: string) => s.search(parseQuery(q), 10).results[0]!.item;
+  assert.equal(top('rg:orders').type, 'microsoft.resources/subscriptions/resourcegroups');
+  assert.equal(top('rg:orders t:sql').name, 'orders-db');
+  assert.equal(top('s:production').type, 'microsoft.resources/subscriptions');
+  // With a free word, the resources rank by that word.
+  assert.equal(top('rg:orders api').name, 'orders-api');
+});

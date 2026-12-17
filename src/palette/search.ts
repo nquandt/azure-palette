@@ -317,6 +317,9 @@ function modeScore(orig: string, low: string, t: Term, strict: boolean, out?: nu
   return SCORE_MATCH * p.length + (isBoundary(orig, idx) ? BONUS_BOUNDARY * 2 : 0);
 }
 
+const RG_TYPE = 'microsoft.resources/subscriptions/resourcegroups';
+const SUB_TYPE = 'microsoft.resources/subscriptions';
+
 // Weights of a free term per field: the name is the main target.
 const W_NAME = 1;
 const W_TYPE_LABEL = 0.75;
@@ -538,6 +541,9 @@ function negatedHit(item: SearchItem, t: Term): boolean {
 /** Total score of an item for all terms, or -1 if a term does not match. */
 export function scoreItem(item: SearchItem, terms: Term[], hl?: Highlights): number {
   let total = 0;
+  // Only filters (no free words): the group or subscription that a filter names is the
+  // likely target, so "rg:orders" shows the resource group before the resources in it.
+  const filtersOnly = !terms.some((t) => !t.negate && (!t.field || t.field === 'name'));
   for (const t of terms) {
     if (t.negate) {
       if (negatedHit(item, t)) return NO_MATCH;
@@ -546,7 +552,8 @@ export function scoreItem(item: SearchItem, terms: Term[], hl?: Highlights): num
     if (t.field) {
       const s = hl ? fieldScore(item, t, hl) : cachedFieldScore(item, t);
       if (s < 0) return NO_MATCH;
-      total += s * (t.field === 'name' ? W_NAME : W_FILTER);
+      const container = filtersOnly && ((t.field === 'rg' && item.type === RG_TYPE) || (t.field === 'sub' && item.type === SUB_TYPE));
+      total += s * (t.field === 'name' || container ? W_NAME + W_FILTER : W_FILTER);
     } else {
       const s = freeScore(item, t, hl);
       if (s < 0) return NO_MATCH;
