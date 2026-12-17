@@ -212,11 +212,16 @@ function askSurface(question: string): Surface {
       if (chips.length) {
         body.append(h('div', null, h('div', { class: 'ap-label' }, 'Based on'), h('div', { class: 'ap-ask-chips' }, ...chips.map((c) => h('span', { class: 'ap-chip' }, c)))));
       }
-      if (a.actions.length) body.append(h('div', { class: 'ap-buttons' }, ...a.actions.map((x, i) => button(x.label, i === 0, () => runAction(x, ctx)))));
+      // The model writes the copy text, and tool results can steer the model. So the card
+      // shows the exact text, and the button always says that it copies.
+      for (const x of a.actions) {
+        if (x.type === 'copy') body.append(h('div', null, h('div', { class: 'ap-label' }, `${copyLabel(x.label)} copies this text`), h('pre', { class: 'ap-ask-copy' }, x.text)));
+      }
+      if (a.actions.length) body.append(h('div', { class: 'ap-buttons' }, ...a.actions.map((x, i) => button(x.type === 'copy' ? copyLabel(x.label) : x.label, i === 0, () => runAction(x, ctx)))));
     }
     if (phase !== 'working') {
       const n = `${armCalls} ARM call${armCalls === 1 ? '' : 's'}`;
-      body.append(h('div', { class: 'ap-note' }, `Answered by your organization's model · ${n} with your token · nothing sent to Azure Palette`));
+      body.append(h('div', { class: 'ap-note' }, `Answered by your organization's model · ${n} with your token · nothing sent to Palette for Azure`));
     }
     return body;
   }
@@ -254,6 +259,7 @@ export function inline(parts: Inline[]): Node[] {
 
 export const askCss = `
 .ap-ask { display: flex; flex-direction: column; gap: 12px; }
+.ap-ask-copy { margin: 4px 0 0; padding: 8px 10px; max-height: 120px; overflow: auto; white-space: pre-wrap; word-break: break-all; font: 12px/1.45 ui-monospace, Consolas, monospace; background: var(--ap-code-bg, rgba(127,127,127,.12)); border-radius: 6px; color: var(--ap-fg); }
 .ap-ask-q { font-size: 15px; font-weight: 600; color: var(--ap-fg); }
 .ap-ask-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ap-muted); }
 .ap-ask-step { display: flex; align-items: center; gap: 8px; }
@@ -272,3 +278,8 @@ export const askCss = `
 .ap-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ap-ask-chips .ap-chip { color: var(--ap-fg); }
 `;
+
+/** The button label of a copy action: it always starts with "Copy". */
+export function copyLabel(label: string): string {
+  return /^copy\b/i.test(label) ? label : `Copy: ${label}`;
+}

@@ -10,6 +10,7 @@ import { failureView, reportButton } from './failure.ts';
 import { pickSure } from '../assume.ts';
 import { resourceUrl } from '../../shared/portal.ts';
 import { typeBadge, typeColor } from '../../shared/resourceTypes.ts';
+import { confirmGate } from './confirm.ts';
 import { h } from '../dom.ts';
 import type { SearchItem } from '../search.ts';
 import { type ActVerb, type ActionDef, type Live, PERMISSIONS_API, type Permission, findAction, hasPermission, parseAct, permissionsPath, pollState, shortOperation } from './act/catalog.ts';
@@ -84,6 +85,7 @@ export function actSurface(first: SearchItem, firstDef: ActionDef, others: Array
   let message = '';
   let started = false;
   let disposed = false;
+  const gate = confirmGate();
   /** Answers for an old target are dropped. */
   let token = 0;
   let ctx: SurfaceContext | undefined;
@@ -178,6 +180,7 @@ export function actSurface(first: SearchItem, firstDef: ActionDef, others: Array
     item = next.item;
     def = next.def;
     phase = 'confirm';
+    gate.arm();
     message = '';
     failure = undefined;
     surface.label = item.name;
@@ -235,7 +238,14 @@ export function actSurface(first: SearchItem, firstDef: ActionDef, others: Array
     }
     const go = h('button', { class: `ap-btn ${def.danger ? 'ap-btn-danger' : 'ap-btn-primary'}`, type: 'button' }, def.title) as HTMLButtonElement;
     go.disabled = !canRun();
-    go.addEventListener('click', () => void run());
+    // A click that the keyboard made (Enter or Space on the focused button, detail 0) is gated like Enter.
+    go.addEventListener('click', (e) => {
+      if (e.detail === 0 && !gate.allows(e as MouseEvent & { repeat?: boolean })) return;
+      void run();
+    });
+    go.addEventListener('keydown', (e) => {
+      if (e.repeat) e.preventDefault();
+    });
     return h('div', { class: 'ap-buttons' }, go, openBlade, h('span', { class: 'ap-muted ap-act-keys' }, canRun() ? 'Enter confirms · Esc cancels' : 'Esc cancels'));
   }
 
@@ -297,7 +307,7 @@ export function actSurface(first: SearchItem, firstDef: ActionDef, others: Array
     onKey(e) {
       if (e.key !== 'Enter') return false;
       // Enter runs only in the confirm state with access. Otherwise it does nothing.
-      if (canRun()) void run();
+      if (canRun() && gate.allows(e)) void run();
       return true;
     },
     dispose() {

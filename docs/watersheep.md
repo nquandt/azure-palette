@@ -1,4 +1,4 @@
-# WaterSheep: an evaluation for Azure Palette
+# WaterSheep: an evaluation for Palette for Azure
 
 WaterSheep ([Hugging Face](https://huggingface.co/samratduttaofficial/WaterSheep), [GitHub](https://github.com/SamratDuttaOfficial/WaterSheep), [site](https://samratduttaofficial.github.io/WaterSheep/)) is ModernBERT-base with a small decision head. You give it a text, a question and up to 10 options. It returns a probability for each option. Can it be the "which card / which intent" model of the palette?
 

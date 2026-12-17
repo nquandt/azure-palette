@@ -9,6 +9,7 @@ import type { Capabilities, LogQueryResult, LogScope } from '../shared/types.ts'
 import { modelReady } from '../model/files.ts';
 import { aiAvailability } from './ai.ts';
 import { AuthError, authStatus, getAccessToken } from './auth.ts';
+import { isArmPath } from './arm.ts';
 import { argRequest } from './sync.ts';
 
 export const LOGS_ORIGIN = 'https://api.loganalytics.azure.com/*';
@@ -62,6 +63,8 @@ export async function getCapabilities(refresh = false): Promise<Capabilities> {
 }
 
 async function armGet(id: string, apiVersion: string): Promise<Record<string, unknown>> {
+  // The token goes only to management.azure.com: the ID must be an ARM path.
+  if (!isArmPath(id)) throw new Error(`Not an ARM path: ${id}`);
   const token = await getAccessToken();
   const res = await fetch(`https://management.azure.com${id}?api-version=${apiVersion}`, { headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) throw new Error(`Azure returned HTTP ${res.status} for ${id.split('/').pop()}`);
@@ -104,6 +107,7 @@ export async function logScope(resourceId: string): Promise<LogScope> {
 
 /** Runs a Log Analytics query on a resource (resource-centric) or on a workspace. */
 export async function queryLogs(path: string, query: string, timespan: string): Promise<LogQueryResult> {
+  if (!/^\/workspaces\/[0-9a-f-]{36}$/i.test(path) && !isArmPath(path)) throw new Error(`Not a log scope: ${path}`);
   const token = await getAccessToken(false, 'logs');
   const res = await fetch(`${LOGS_API}${path}/query`, {
     method: 'POST',

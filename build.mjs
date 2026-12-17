@@ -31,7 +31,7 @@ function manifestFor(target) {
     };
     // Ctrl+Shift+K opens the Web Console in Firefox.
     m.commands['toggle-palette'].suggested_key = { default: 'Alt+Shift+K', mac: 'Command+Shift+K' };
-    m.action.default_title = 'Azure Palette (Alt+Shift+K)';
+    m.action.default_title = 'Palette for Azure (Alt+Shift+K)';
   }
   return JSON.stringify(m, null, 2);
 }

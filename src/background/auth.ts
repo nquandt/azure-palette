@@ -5,6 +5,7 @@
  * redirect URI from chrome.identity.getRedirectURL(). The token request goes
  * from the service worker with an Origin header, which the SPA platform requires.
  */
+import { getSecret, removeSecret, setSecret } from '../shared/secrets.ts';
 import { getSettings } from '../shared/settings.ts';
 import { K } from '../shared/storage.ts';
 import type { AuthStatus } from '../shared/types.ts';
@@ -50,21 +51,38 @@ export function redirectUri(): string {
   return chrome.identity.getRedirectURL();
 }
 
+/** The key of the tokens in the secrets store (src/shared/secrets.ts). */
+const SECRET = 'auth';
+
+/**
+ * The tokens are in the secrets store, which content scripts cannot read.
+ * Only the profile (tenant, account, name) is in chrome.storage.local.
+ */
 async function load(): Promise<AuthState> {
-  return ((await chrome.storage.local.get(K.auth))[K.auth] as AuthState | undefined) ?? {};
+  const profile = ((await chrome.storage.local.get(K.auth))[K.auth] as AuthState | undefined) ?? {};
+  if (profile.refreshToken || profile.accessToken || profile.other) {
+    // An older version kept the tokens in storage.local: move them.
+    await save(profile);
+    return profile;
+  }
+  return { ...((await getSecret<AuthState>(SECRET)) ?? {}), ...profile };
 }
 
 async function save(s: AuthState): Promise<void> {
-  await chrome.storage.local.set({ [K.auth]: s });
+  const { tenantId, account, name, ...tokens } = s;
+  await setSecret(SECRET, tokens);
+  await chrome.storage.local.set({ [K.auth]: { tenantId, account, name } });
 }
 
 export async function authStatus(): Promise<AuthStatus> {
   const s = await load();
-  return { signedIn: !!(s.refreshToken || s.accessToken), account: s.account, name: s.name, tenantId: s.tenantId };
+  // With an account but no tokens (for example after the tokens expired), getAccessToken signs in silently.
+  return { signedIn: !!(s.refreshToken || s.accessToken || s.account), account: s.account, name: s.name, tenantId: s.tenantId };
 }
 
 export async function signOut(): Promise<void> {
   await chrome.storage.local.remove(K.auth);
+  await removeSecret(SECRET);
 }
 
 function b64url(bytes: Uint8Array): string {
@@ -126,7 +144,7 @@ async function storeTokens(json: Record<string, unknown>, prev: AuthState, api: 
 async function authorize(interactive: boolean, loginHint?: string, api: Api = 'arm'): Promise<AuthState> {
   const settings = await getSettings();
   if (!settings.clientId) {
-    throw new AuthError('no_client_id', 'Set the application (client) ID in the Azure Palette settings.');
+    throw new AuthError('no_client_id', 'Set the application (client) ID in the extension settings.');
   }
   const tenant = settings.tenant.trim() || 'organizations';
   const verifier = randomString(48);
@@ -248,5 +266,5 @@ async function acquire(force: boolean, api: Api): Promise<string> {
       /* fall through */
     }
   }
-  throw new AuthError('interaction_required', 'Sign in to Azure Palette.');
+  throw new AuthError('interaction_required', 'Sign in to Palette for Azure.');
 }

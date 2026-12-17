@@ -4,20 +4,21 @@
  * The text goes only to the endpoint that the user or IT set (settings.askEndpoint).
  * Two auth modes:
  * - 'entra': Azure OpenAI with the user's Entra token (scope cognitiveservices.azure.com).
- *   The user consents one time from the settings page.
+ *   The user consents one time from the settings page. Only Azure AI hosts get this token.
  * - 'key': an API key that the user enters on the settings page. It stays in
- *   chrome.storage.local (never sync, never policy). Azure OpenAI hosts get it in the
+ *   the secrets store (src/shared/secrets.ts; never sync, never policy). Azure OpenAI hosts get it in the
  *   api-key header, other (OpenAI-compatible) endpoints as a Bearer token.
  *
  * The request from the palette: { messages, tools?, tool_choice? } (see
  * src/palette/surfaces/ask.ts). Two more forms are for the settings page:
  * { status: true } and { consent: true }.
  */
+import { getSecret, removeSecret, setSecret } from '../shared/secrets.ts';
 import { getSettings } from '../shared/settings.ts';
 import type { Settings } from '../shared/types.ts';
 import { AuthError, consentAsk, getAccessToken } from './auth.ts';
 
-/** chrome.storage.local key of the API key for 'key' mode. */
+/** The secrets-store key of the API key for 'key' mode. */
 export const ASK_KEY = 'askKey';
 const API_VERSION = '2024-10-21';
 const AZURE_HOST = /\.(openai\.azure\.com|cognitiveservices\.azure\.com|services\.ai\.azure\.com)$/i;
@@ -32,6 +33,27 @@ export interface AskStatus {
   hasKey: boolean;
   /** 'entra' mode: the consent state. */
   consent?: 'granted' | 'needs-consent' | 'unknown';
+}
+
+/** The API key for 'key' mode. An older version kept it in storage.local: move it. */
+export async function askKey(): Promise<string> {
+  const old = (await chrome.storage.local.get(ASK_KEY))[ASK_KEY];
+  if (old) {
+    await setSecret(ASK_KEY, String(old));
+    await chrome.storage.local.remove(ASK_KEY);
+  }
+  return String((await getSecret<string>(ASK_KEY)) ?? '');
+}
+
+export async function setAskKey(key: string): Promise<void> {
+  if (key) await setSecret(ASK_KEY, key);
+  else await removeSecret(ASK_KEY);
+  await chrome.storage.local.remove(ASK_KEY);
+}
+
+/** True for an Azure OpenAI or Azure AI services host. */
+export function isAzureAiHost(hostname: string): boolean {
+  return AZURE_HOST.test(hostname);
 }
 
 /** The origin of the endpoint, or throws. Only https (http only for localhost). */
@@ -51,11 +73,14 @@ export function endpointOrigin(endpoint: string): string {
 export async function target(s: Settings): Promise<{ url: string; headers: Record<string, string>; sendModel: boolean }> {
   const origin = endpointOrigin(s.askEndpoint);
   const base = s.askEndpoint.trim().replace(/\/+$/, '').replace(/\/openai$/i, '');
-  const azure = s.askAuth === 'entra' || AZURE_HOST.test(new URL(origin).hostname);
+  const azureHost = AZURE_HOST.test(new URL(origin).hostname);
+  // The Entra token is for Azure. Never send it to another host.
+  if (s.askAuth === 'entra' && !azureHost) throw new Error(`Sign-in mode works only with Azure OpenAI or Azure AI services endpoints. For ${new URL(origin).host}, select "API key" in the settings.`);
+  const azure = s.askAuth === 'entra' || azureHost;
   if (azure && !s.askModel.trim()) throw new Error('Set the deployment name for Ask in the settings.');
   const url = azure ? `${base}/openai/deployments/${encodeURIComponent(s.askModel.trim())}/chat/completions?api-version=${API_VERSION}` : `${base}/chat/completions`;
   if (s.askAuth === 'entra') return { url, headers: { Authorization: `Bearer ${await getAccessToken(false, 'ask')}` }, sendModel: false };
-  const key = String((await chrome.storage.local.get(ASK_KEY))[ASK_KEY] ?? '');
+  const key = await askKey();
   if (!key) throw new Error('Enter the API key for Ask in the settings.');
   return { url, headers: azure ? { 'api-key': key } : { Authorization: `Bearer ${key}` }, sendModel: !azure };
 }
@@ -68,7 +93,7 @@ async function status(): Promise<AskStatus> {
   } catch {
     // no endpoint or not a URL
   }
-  const hasKey = !!(await chrome.storage.local.get(ASK_KEY))[ASK_KEY];
+  const hasKey = !!(await askKey());
   if (s.askAuth !== 'entra') return { permission, hasKey };
   let consent: AskStatus['consent'] = 'unknown';
   try {
@@ -101,7 +126,7 @@ export async function askChat(request: unknown): Promise<unknown> {
     return status();
   }
   const s = await getSettings();
-  if (!s.askEndpoint.trim()) throw new Error('Ask is off. Set the endpoint in the Azure Palette settings.');
+  if (!s.askEndpoint.trim()) throw new Error('Ask is off. Set the endpoint in the extension settings.');
   const origin = endpointOrigin(s.askEndpoint);
   const allowed = await chrome.permissions.contains({ origins: [`${origin}/*`] }).catch(() => false);
   if (!allowed) throw new Error(`The browser does not allow ${new URL(origin).host} yet. Click "Save and allow" in the settings (5. Features → Ask).`);

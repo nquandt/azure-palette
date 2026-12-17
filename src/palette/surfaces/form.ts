@@ -9,6 +9,7 @@
  * The form keeps its own DOM between renders, so a field keeps its text and
  * focus while async answers arrive: those answers change the DOM in place.
  */
+import { confirmGate } from './confirm.ts';
 import { resourceUrl } from '../../shared/portal.ts';
 import { h } from '../dom.ts';
 import { envOfWord, unpackTags } from '../enrich.ts';
@@ -93,6 +94,7 @@ function formSurface(p: CreateQuery): Surface {
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
   let nameTimer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
+  const gate = confirmGate();
   // Each async read has a number: an old answer that comes late is dropped.
   let seqName = 0;
   let seqGroup = 0;
@@ -323,13 +325,20 @@ function formSurface(p: CreateQuery): Surface {
     return '';
   }
 
-  function submit(): void {
+  /**
+   * e: the Enter key, or the click. A mouse click is not gated. A click that
+   * the keyboard made (Enter on a focused button, detail 0) is gated.
+   */
+  function submit(e?: Event): void {
     if (step === 'edit') {
       if (missing()) return;
       step = 'confirm';
+      gate.arm();
       renderActions();
       (actions.querySelector('.apf-confirm .ap-btn-primary') as HTMLElement | null)?.focus();
     } else if (step === 'confirm') {
+      const keyboard = e instanceof KeyboardEvent || (e instanceof MouseEvent && e.detail === 0);
+      if (keyboard && !gate.allows(e as KeyboardEvent)) return;
       create();
     } else if (step === 'done') {
       goTo();
@@ -558,12 +567,17 @@ function formSurface(p: CreateQuery): Surface {
   }
 
   function onFormKey(e: KeyboardEvent): void {
+    if (e.key === 'Enter' && e.repeat) {
+      // A held Enter must not click the focused Create button.
+      e.preventDefault();
+      return;
+    }
     if (e.key === 'Tab') {
       e.preventDefault();
       moveFocus(e.target as Element, e.shiftKey ? -1 : 1);
     } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
       e.preventDefault();
-      submit();
+      submit(e);
     } else if (e.key === 'Escape' && step === 'confirm') {
       // Esc leaves the confirm step, not the form.
       e.preventDefault();
@@ -601,7 +615,7 @@ function formSurface(p: CreateQuery): Surface {
         return true;
       }
       if (e.key === 'Enter') {
-        submit();
+        submit(e);
         return true;
       }
       if (e.key === 'Escape' && step === 'confirm') {

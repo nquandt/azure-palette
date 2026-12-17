@@ -8,6 +8,11 @@ const ARM = 'https://management.azure.com';
 const PATH = /^\/(subscriptions|providers|tenants)\/[^?#\s]*$/i;
 const API_VERSION = /^\d{4}-\d{2}-\d{2}(-preview)?$/;
 
+/** An ARM path: under /subscriptions, /providers or /tenants, with no query, no '..' and no encoded dot or slash. */
+export function isArmPath(path: string): boolean {
+  return PATH.test(path) && !path.includes('..') && !/%2e|%2f|%5c|\\/i.test(path);
+}
+
 /**
  * One ARM call with the user's token. Only paths under /subscriptions,
  * /providers or /tenants, and only management.azure.com. The palette sends a
@@ -19,7 +24,7 @@ export async function armRequest(method: ArmMethod, path: string, apiVersion: st
   if (method === 'GET' && path.startsWith(`${ARM}/`)) {
     url = path; // a poll URL from an earlier answer: it has its own api-version
   } else {
-    if (!PATH.test(path) || path.includes('..')) throw new Error(`Not an ARM path: ${path}`);
+    if (!isArmPath(path)) throw new Error(`Not an ARM path: ${path}`);
     if (!API_VERSION.test(apiVersion)) throw new Error(`Not an api-version: ${apiVersion}`);
     url = `${ARM}${path}?api-version=${apiVersion}`;
   }

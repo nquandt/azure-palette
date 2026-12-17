@@ -1,8 +1,8 @@
-# Azure Palette privacy policy
+# Palette for Azure privacy policy
 
 Last updated: 2026-12-17
 
-Azure Palette is a browser extension. It adds a command palette to the Azure portal. It is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.
+Palette for Azure is a browser extension. It adds a command palette to the Azure portal. It is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.
 
 ## Summary
 
@@ -15,10 +15,10 @@ Azure Palette is a browser extension. It adds a command palette to the Azure por
 
 | Data | Why | Where it is kept |
 | --- | --- | --- |
-| Microsoft Entra ID tokens | To call Azure as you, with your own app registration | `chrome.storage.local`, on your device |
+| Microsoft Entra ID tokens | To call Azure as you, with your own app registration | IndexedDB of the extension, on your device. Web pages and content scripts cannot read it. |
 | An index of your Azure resources (names, IDs, types, locations, tags) | To find resources fast | `chrome.storage.local`, on your device |
 | Settings (client ID, tenant, feature switches) | To remember your choices | `chrome.storage.sync`. If you turn on Chrome sync, Google syncs the settings between your browsers. |
-| An API key for an AI endpoint (optional) | The Ask feature, if you use key mode | `chrome.storage.local` only. It is never synced. |
+| An API key for an AI endpoint (optional) | The Ask feature, if you use key mode | IndexedDB of the extension, on your device only. It is never synced. |
 | A small language model (optional) | Local text matching | The browser cache on your device |
 
 The extension reads the address of the Azure portal page to find the resource that you look at. It does not read or keep your browsing history.

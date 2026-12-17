@@ -9,6 +9,7 @@ import { askChat } from './ask.ts';
 import { AuthError, authStatus, consentLogs, signIn, signOut } from './auth.ts';
 import { clearCapabilities, getCapabilities, logScope, queryLogs } from './caps.ts';
 import { closeModel, localClassify } from './model.ts';
+import { trustedSender } from './senders.ts';
 import { startSync } from './sync.ts';
 
 const SYNC_ALARM = 'azure-palette-sync';
@@ -95,6 +96,7 @@ async function handle(msg: BgMessage, sender: chrome.runtime.MessageSender): Pro
       await clearIndex();
       return null;
     case 'tabs/open': {
+      if (!isPortalUrl(msg.url)) throw new Error('Only portal URLs open in a new tab.');
       const tab = sender.tab;
       await chrome.tabs.create({
         url: msg.url,
@@ -137,6 +139,10 @@ async function handle(msg: BgMessage, sender: chrome.runtime.MessageSender): Pro
 }
 
 chrome.runtime.onMessage.addListener((msg: BgMessage, sender, sendResponse) => {
+  if (!trustedSender(msg?.type, sender, chrome.runtime.id, chrome.runtime.getURL(''))) {
+    sendResponse({ ok: false, error: 'This sender is not allowed.' } satisfies BgResponse);
+    return false;
+  }
   handle(msg, sender).then(
     (data) => sendResponse({ ok: true, data } satisfies BgResponse),
     (e: unknown) =>

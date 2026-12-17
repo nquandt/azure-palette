@@ -1,4 +1,4 @@
-// Draws the extension icon (a palette prompt: "›_" on an Azure-blue tile) into PNG files.
+// Draws the extension icon (a palette prompt: "›_" on a teal tile) into PNG files.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -53,9 +53,9 @@ function draw(size) {
           const x = (px + (sx + 0.5) / ss) / size;
           const y = (py + (sy + 0.5) / ss) / size;
           if (sdRoundRect(x, y, 0.5, 0.5, 0.48, 0.48, 0.2) > 0) continue;
-          // Tile: diagonal gradient from #0078d4 to #1aa0f0.
+          // Tile: diagonal gradient from #0f766e to #2dd4bf.
           const t = (x + y) / 2;
-          let cr = 0x00 + (0x1a - 0x00) * t, cg = 0x78 + (0xa0 - 0x78) * t, cb = 0xd4 + (0xf0 - 0xd4) * t;
+          let cr = 0x0f + (0x2d - 0x0f) * t, cg = 0x76 + (0xd4 - 0x76) * t, cb = 0x6e + (0xbf - 0x6e) * t;
           const chevron = Math.min(sdSegment(x, y, 0.26, 0.3, 0.46, 0.5), sdSegment(x, y, 0.46, 0.5, 0.26, 0.7));
           const under = sdSegment(x, y, 0.54, 0.7, 0.76, 0.7);
           if (Math.min(chevron, under) < stroke) { cr = 255; cg = 255; cb = 255; }

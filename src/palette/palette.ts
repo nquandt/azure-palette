@@ -382,7 +382,7 @@ export class Palette {
       { class: 'ap-backdrop', hidden: '' },
       h(
         'div',
-        { class: 'ap-panel', role: 'dialog', 'aria-label': 'Azure Palette' },
+        { class: 'ap-panel', role: 'dialog', 'aria-label': 'Palette for Azure' },
         h('div', { class: 'ap-head' }, searchIcon(), this.scope, this.input, h('span', { class: 'ap-kbd' }, 'esc')),
         this.progress,
         this.previewEl,
@@ -943,7 +943,7 @@ export class Palette {
     if (s !== 'needs-permission' && s !== 'needs-consent') return undefined;
     return {
       id: 'enable-logs',
-      title: 'Azure Palette: Show log results in the palette',
+      title: 'Palette for Azure: Show log results in the palette',
       subtitle: s === 'needs-permission' ? 'Allow api.loganalytics.azure.com in the settings (one time)' : 'Give Log Analytics read consent in the settings (one time)',
       badge: '+',
       keywords: 'enable logs log analytics permission consent feature',
@@ -1006,7 +1006,7 @@ export class Palette {
     const out: Entry[] = [];
     const section = 'Get started';
     if (!this.settings.clientId) {
-      out.push({ kind: 'command', section, cmd: { id: 'setup', title: 'Set up Azure Palette', subtitle: 'Add your app registration client ID in the settings', badge: '⚙', run: () => this.data.openOptions() } });
+      out.push({ kind: 'command', section, cmd: { id: 'setup', title: 'Set up Palette for Azure', subtitle: 'Add your app registration client ID in the settings', badge: '⚙', run: () => this.data.openOptions() } });
     } else if (this.auth && !this.auth.signedIn) {
       out.push({ kind: 'command', section, cmd: this.signInCommand() });
     } else if (this.items.length === 0 && this.syncStatus?.state !== 'running' && this.auth?.signedIn) {
@@ -1058,7 +1058,7 @@ export class Palette {
   private syncCommand(): Command {
     return {
       id: 'sync',
-      title: 'Azure Palette: Refresh resource index',
+      title: 'Palette for Azure: Refresh resource index',
       subtitle: 'Download all resources from Azure Resource Graph again',
       badge: '↻',
       keywords: 'sync reload update cache',
@@ -1074,7 +1074,7 @@ export class Palette {
     const cmds: Command[] = [this.syncCommand()];
     cmds.push({
       id: 'settings',
-      title: 'Azure Palette: Open settings',
+      title: 'Palette for Azure: Open settings',
       badge: '⚙',
       keywords: 'options preferences config',
       run: () => this.data.openOptions(),
@@ -1082,7 +1082,7 @@ export class Palette {
     const other = this.settings.openIn === 'current' ? 'new' : 'current';
     cmds.push({
       id: 'toggle-open',
-      title: `Azure Palette: Open results in ${other === 'new' ? 'a new tab' : 'the current tab'} by default`,
+      title: `Palette for Azure: Open results in ${other === 'new' ? 'a new tab' : 'the current tab'} by default`,
       badge: '⇄',
       keywords: 'setting tab',
       closes: false,
@@ -1097,7 +1097,7 @@ export class Palette {
     if (this.caps?.ai === 'off') {
       cmds.push({
         id: 'enable-ai',
-        title: 'Azure Palette: Turn on text understanding',
+        title: 'Palette for Azure: Turn on text understanding',
         subtitle: 'Free-text requests, with a small local model (24 MB) or the model of the browser',
         badge: '✦',
         keywords: 'ai model intent natural language feature',
@@ -1107,7 +1107,7 @@ export class Palette {
     if (this.auth?.signedIn) {
       cmds.push({
         id: 'signout',
-        title: 'Azure Palette: Sign out',
+        title: 'Palette for Azure: Sign out',
         subtitle: this.auth.account,
         badge: '⏻',
         keywords: 'logout',
@@ -1129,7 +1129,7 @@ export class Palette {
     const groups: Array<[string, Command[], SearchItem?]> = [];
     if (this.context) groups.push([`Current: ${this.context.name}`, resourceActions(env, this.context), this.context]);
     groups.push(['Portal', portalCommands(env)]);
-    groups.push(['Azure Palette', this.extensionCommands()]);
+    groups.push(['Palette for Azure', this.extensionCommands()]);
     groups.push(['Browse by type', browseCommands(env, this.typeCounts)]);
     return this.filterCommands(groups, q);
   }

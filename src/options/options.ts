@@ -3,7 +3,7 @@ import { getManagedSettings, getSettings, saveSettings } from '../shared/setting
 import { K, getMeta, getSyncStatus } from '../shared/storage.ts';
 import { MODEL_BYTES, deleteModel, downloadModel as downloadLocal } from '../model/files.ts';
 import type { AuthStatus, Capabilities, Settings } from '../shared/types.ts';
-import { ASK_KEY, type AskStatus, endpointOrigin } from '../background/ask.ts';
+import { type AskStatus, endpointOrigin, isAzureAiHost, setAskKey } from '../background/ask.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -13,7 +13,7 @@ const redirect = chrome.identity.getRedirectURL();
 function cliScript(): string {
   return `# New app registration. To add this browser to an app that exists,
 # set APP_ID=<client id> and skip this command.
-APP_ID=$(az ad app create --display-name "Azure Palette" \\
+APP_ID=$(az ad app create --display-name "Palette for Azure" \\
   --sign-in-audience AzureADMyOrg --query appId -o tsv)
 
 # Add the single-page application redirect URI of this browser.
@@ -189,6 +189,13 @@ function initAsk(s: Settings): void {
       fail((e as Error).message);
       return;
     }
+    if (mode.value === 'entra' && !isAzureAiHost(new URL(origin).hostname)) {
+      // The Entra token is for Azure only. Another endpoint needs an API key.
+      mode.value = 'key';
+      renderAsk();
+      fail(`${new URL(origin).host} is not an Azure OpenAI host, so it cannot use your Entra sign-in. Enter its API key, then click again.`);
+      return;
+    }
     // The permission request must come first: it needs the click. Only this one origin.
     const ok = await chrome.permissions.request({ origins: [`${origin}/*`] }).catch((e: Error) => {
       fail(e.message);
@@ -197,7 +204,7 @@ function initAsk(s: Settings): void {
     const auth = mode.value === 'key' ? 'key' : 'entra';
     await save({ askEndpoint: url, askModel: model.value.trim(), askAuth: auth });
     if (key.value.trim()) {
-      await chrome.storage.local.set({ [ASK_KEY]: key.value.trim() });
+      await setAskKey(key.value.trim());
       key.value = '';
     }
     if (ok && auth === 'entra') {
@@ -211,7 +218,7 @@ function initAsk(s: Settings): void {
     $('ask-error').hidden = true;
     const old = (await getSettings()).askEndpoint;
     await save({ askEndpoint: '' });
-    await chrome.storage.local.remove(ASK_KEY);
+    await setAskKey('');
     endpoint.value = '';
     try {
       await chrome.permissions.remove({ origins: [`${endpointOrigin(old)}/*`] });

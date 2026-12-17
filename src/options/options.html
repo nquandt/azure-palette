@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Azure Palette settings</title>
+    <title>Palette for Azure settings</title>
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
@@ -10,13 +10,13 @@
       <header>
         <img src="icons/icon48.png" width="32" height="32" alt="" />
         <div>
-          <h1>Azure Palette</h1>
+          <h1>Palette for Azure</h1>
           <p class="muted">A command palette for the Azure portal. Press <kbd id="shortcut">Ctrl+Shift+K</kbd> or <kbd class="mod">Ctrl</kbd>+<kbd>K</kbd> on portal.azure.com.</p>
         </div>
       </header>
 
       <div id="perm" class="notice" hidden>
-        <span>Azure Palette needs access to <b>portal.azure.com</b> and <b>management.azure.com</b>.</span>
+        <span>Palette for Azure needs access to <b>portal.azure.com</b> and <b>management.azure.com</b>.</span>
         <button id="grant">Allow access</button>
       </div>
       <div id="managed" class="notice" hidden>
@@ -26,7 +26,7 @@
       <section>
         <h2>1. App registration</h2>
         <p class="muted">
-          Azure Palette reads your resources from Azure Resource Graph with your own sign-in. It needs a Microsoft Entra ID
+          Palette for Azure reads your resources from Azure Resource Graph with your own sign-in. It needs a Microsoft Entra ID
           app registration with a <b>Single-page application</b> redirect URI. No client secret is necessary.
         </p>
         <label>Redirect URI</label>
@@ -38,7 +38,7 @@
           <summary>How to make the app registration</summary>
           <ol>
             <li>In the portal, open <b>Microsoft Entra ID → App registrations → New registration</b>.</li>
-            <li>Name: <code>Azure Palette</code>. Supported account types: <i>this organizational directory only</i> (or any directory).</li>
+            <li>Name: <code>Palette for Azure</code>. Supported account types: <i>this organizational directory only</i> (or any directory).</li>
             <li>Redirect URI: select <b>Single-page application (SPA)</b> and paste the redirect URI above. Click <b>Register</b>.</li>
             <li>Copy the <b>Application (client) ID</b> into the field below. Copy the <b>Directory (tenant) ID</b> too if you sign in to a tenant that is not your home tenant.</li>
             <li>The extension asks for the delegated <code>Azure Service Management / user_impersonation</code> permission when you sign in. If your organization blocks user consent, an admin must grant it.</li>

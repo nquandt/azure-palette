@@ -3,7 +3,7 @@
   "properties": {
     "clientId": {
       "title": "Application (client) ID",
-      "description": "Client ID of the Microsoft Entra ID app registration that Azure Palette signs in with. The app needs a single-page application redirect URI for the extension and the delegated permission Azure Service Management / user_impersonation.",
+      "description": "Client ID of the Microsoft Entra ID app registration that Palette for Azure signs in with. The app needs a single-page application redirect URI for the extension and the delegated permission Azure Service Management / user_impersonation.",
       "type": "string"
     },
     "tenant": {

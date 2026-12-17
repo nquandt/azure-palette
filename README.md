@@ -1,10 +1,10 @@
-# Azure Palette
+# Palette for Azure
 
 A command palette for the [Azure portal](https://portal.azure.com). It downloads all your resources, resource
 groups and subscriptions from Azure Resource Graph into a local index. Then it finds any of them in milliseconds,
 with fzf-style fuzzy search.
 
-Azure Palette is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.
+Palette for Azure is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.
 It has no telemetry. See the [privacy policy](PRIVACY.md).
 
 - **Open:** `Ctrl+Shift+K` (`⌘⇧K` on macOS) anywhere in the browser, or `Ctrl+K` / `⌘K` in the portal.
@@ -89,7 +89,7 @@ own key.)
 
 ### 3. Make an app registration (bring your own)
 
-Azure Palette signs in with **your** Microsoft Entra ID app registration and calls Azure Resource Graph as you.
+Palette for Azure signs in with **your** Microsoft Entra ID app registration and calls Azure Resource Graph as you.
 It needs no client secret.
 
 1. Microsoft Entra ID → **App registrations** → **New registration**.
@@ -139,6 +139,12 @@ background.js (service worker)        content.js (portal top frame)            f
               chrome.storage.local (unlimitedStorage)
               index:meta + index:<gen>:<n> chunks of 5000 tuples
 ```
+
+- **Trust boundaries:** tokens and the Ask key are in IndexedDB of the extension origin (`src/shared/secrets.ts`), which content scripts cannot open.
+  The background accepts messages only from extension pages and from the top frame of a portal tab. `frame.js` runs only in iframes on
+  Microsoft portal hosts (`*.portal.azure.net`, `*.ext.azure.com`, `sandboxes.azure.com`), and from there the background accepts only `palette/toggle`.
+  ARM tokens go only to `management.azure.com` paths under `/subscriptions`, `/providers` or `/tenants`. The Entra token for Ask goes only to Azure AI hosts.
+  A write needs a confirm: a held Enter, or a second Enter within 400 ms of the confirm step, does not confirm.
 
 - **Index:** two Resource Graph queries (`resourcecontainers` for subscriptions and groups, then `resources`).
   Each row is a compact tuple `[id, name, type, rg, subscriptionId, location, kind]`. A sync writes a new
@@ -288,10 +294,10 @@ A copy must contain the same files at the same paths (`config.json`, `tokenizer.
 
 Off by default. Type a question, for example `why can't sam deploy to orders prod?`, and select **Ask your team's model**. The model asks for read-only data (role assignments, deny assignments, the activity log, a resource, a Resource Graph query). The palette checks each call (the scope must be in a subscription of your index), runs it with your token, makes the result small, and sends it back. Then it shows the answer, the fix steps, the calls it was based on, and buttons (open a portal page of an indexed resource, or copy a command). The palette builds the links, not the model.
 
-- **What is sent, and where.** Only to the endpoint that you or IT set, and only when you run the Ask row (nothing while you type): the question, the IDs, names and types of up to 8 matched resources, and the read results. The model never gets a token. Ask makes no changes in Azure. Nothing goes to Azure Palette.
+- **What is sent, and where.** Only to the endpoint that you or IT set, and only when you run the Ask row (nothing while you type): the question, the IDs, names and types of up to 8 matched resources, and the read results. The model never gets a token. Ask makes no changes in Azure. Nothing goes to Palette for Azure.
 - **Set it up.** In the settings (Features → Ask), enter the endpoint and the deployment or model, then click **Save and allow**. The browser asks to allow that one host.
   - **My Entra ID account**: Azure OpenAI (`https://<name>.openai.azure.com`). Entra ID asks for consent to *Azure Cognitive Services / user_impersonation*, and your account needs the **Cognitive Services OpenAI User** role on the resource.
-  - **An API key**: Azure OpenAI (`api-key` header) or any OpenAI-compatible API (`<base URL>/chat/completions` with a Bearer key). The key stays in the browser's local storage (not synced, not in policy).
+  - **An API key**: Azure OpenAI (`api-key` header) or any OpenAI-compatible API (`<base URL>/chat/completions` with a Bearer key). The key stays on the device, in the extension's own IndexedDB (not synced, not in policy).
 - **For a team**: set the policy keys `askEndpoint`, `askModel` and `askAuth`.
 
 ## Next steps
@@ -303,7 +309,7 @@ Off by default. Type a question, for example `why can't sam deploy to orders pro
 
 ## Publishing (maintainers)
 
-Releases come from tags. `npm version patch` (or `minor`, `major`) sets the version in `package.json`, `src/manifest.json` and `src/shared/version.ts`, commits, and tags `vX.Y.Z`. Then run `git push --follow-tags`. The Release workflow tests the code, runs `npm run package`, and attaches `release/azure-palette-<version>-chrome.zip` to a GitHub release. Then it uploads the zip to the Chrome Web Store and submits it for review (Chrome Web Store API v2).
+Releases come from tags. `npm version patch` (or `minor`, `major`) sets the version in `package.json`, `src/manifest.json` and `src/shared/version.ts`, commits, and tags `vX.Y.Z`. Then run `git push --follow-tags`. The Release workflow has two jobs. The `build` job (read-only token, no secrets) tests the code and runs `npm run package`. The `publish` job runs no npm code: it attaches `azure-palette-<version>-chrome.zip` to a GitHub release, then uploads the zip to the Chrome Web Store and submits it for review (Chrome Web Store API v2).
 
 One-time setup:
 
@@ -311,6 +317,7 @@ One-time setup:
 2. Open **Package** → **View public key**. Put that key (one line, no BEGIN/END lines) in `"key"` in `src/manifest.json`. Local builds then get the store's extension ID, so one redirect URI works for both. Add `https://<store extension id>.chromiumapp.org/` as an SPA redirect URI to each app registration.
 3. In Google Cloud: enable the Chrome Web Store API, make an OAuth client (Web application, redirect URI `https://developers.google.com/oauthplayground`), and get a refresh token for the scope `https://www.googleapis.com/auth/chromewebstore` in the OAuth Playground. Set the OAuth consent screen to **In production**: in **Testing**, refresh tokens expire after 7 days.
 4. In GitHub, environment `chrome-web-store`: secrets `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`; variables `CWS_PUBLISHER_ID` (dashboard → Publisher → Settings) and `CWS_EXTENSION_ID`.
+5. Protect the release: on the environment, add yourself as a required reviewer and allow deployments only from tags `v*`. Add a tag ruleset so that only you can create `v*` tags.
 
 Without the secrets, the workflow makes the GitHub release only.
 

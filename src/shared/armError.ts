@@ -76,7 +76,7 @@ export function errorHint(i: ArmErrorInfo): string {
 /** The text of a report to paste in an issue or a support case. Resource names are in the path: the user decides what to share. */
 export function errorReport(i: ArmErrorInfo, what: string, version: string): string {
   const lines = [
-    `Azure Palette ${version}: ${what} failed`,
+    `Palette for Azure ${version}: ${what} failed`,
     `Time: ${i.at}`,
     `Status: ${i.status}${i.code ? ` ${i.code}` : ''}`,
     `Message: ${i.message}`,

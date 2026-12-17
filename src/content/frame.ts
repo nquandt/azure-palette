@@ -1,7 +1,10 @@
 /**
  * Content script for iframes in the portal: blades (*.portal.azure.net,
- * *.ext.azure.com) and embedded products (sandboxes.azure.com, …). It matches
- * all of *.azure.com and *.azure.net, because Azure adds new embedded hosts.
+ * *.ext.azure.com) and embedded products (sandboxes.azure.com). It matches only
+ * these Microsoft hosts, not all of *.azure.com: customers control some
+ * subdomains there (for example *.cloudapp.azure.com). Add a new embedded host
+ * to the manifest when Azure adds one. The background accepts only
+ * 'palette/toggle' from this script (see trustedSender in src/background/index.ts).
  * Key events in an iframe do not reach the top page, so this script sends
  * Ctrl/Cmd+K to the background, which opens the palette in the top frame.
  * The background does that only when the top page of the tab is the portal.
@@ -18,7 +21,7 @@ if (window.top !== window) {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (!pageHotkey || !isPaletteHotkey(e)) return;
+      if (!e.isTrusted || !pageHotkey || !isPaletteHotkey(e)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       chrome.runtime.sendMessage({ type: 'palette/toggle' }).catch(() => {});
