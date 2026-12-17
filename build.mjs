@@ -28,6 +28,8 @@ function manifestFor(target) {
     m.permissions = m.permissions.filter((p) => p !== 'offscreen');
     m.browser_specific_settings = {
       gecko: { id: GECKO_ID, strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } },
+      // Firefox for Android reads data_collection_permissions from 142. (The palette is for desktop.)
+      gecko_android: { strict_min_version: '142.0' },
     };
     // Ctrl+Shift+K opens the Web Console in Firefox.
     m.commands['toggle-palette'].suggested_key = { default: 'Alt+Shift+K', mac: 'Command+Shift+K' };
