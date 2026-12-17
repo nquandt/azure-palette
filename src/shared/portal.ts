@@ -24,9 +24,15 @@ export function resourceUrl(origin: string, tenant: string, resourceId: string, 
   return `${origin}/#${t}/resource${resourceId}/${blade.replace(/^\//, '')}`;
 }
 
-/** The IAM blade: "users" on a subscription or resource group, "iamAccessControl" on a resource. */
-export function iamBlade(resourceId: string): string {
-  return /\/providers\//i.test(resourceId) ? 'iamAccessControl' : 'users';
+/**
+ * Link to the IAM page. A subscription or resource group: its "users" blade. A resource: the
+ * Access Control blade with the resource as the scope. Types with a custom page (Container Apps
+ * sandbox groups and other React views) send `#resource/<id>/iamAccessControl` to their overview.
+ */
+export function iamUrl(origin: string, tenant: string, resourceId: string): string {
+  if (!/\/providers\//i.test(resourceId)) return resourceUrl(origin, tenant, resourceId, 'users');
+  // No tenant: the portal removes it from a #view link with a second history entry.
+  return `${origin}/#view/Microsoft_Azure_AD/AccessControlBlade/scope/${encodeURIComponent(resourceId)}`;
 }
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

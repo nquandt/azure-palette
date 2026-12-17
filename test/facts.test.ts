@@ -1,7 +1,7 @@
 // Facts: the words of a question against the live properties of a resource.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aggregationFor, bestLeaves, flatten, freeIps, intervalFor, parseFacts, pickMetric, prettyPath } from '../src/palette/surfaces/facts/match.ts';
+import { aggregationFor, bestLeaves, flatten, freeIps, grainFor, intervalFor, parseFacts, pickMetric, prettyPath, subnetKql } from '../src/palette/surfaces/facts/match.ts';
 
 // Shapes of real GET answers (properties only, shortened).
 const CONTAINER_APP = {
@@ -129,4 +129,25 @@ test('facts: the metric for the words', () => {
   assert.deepEqual(intervalFor('P1D', false), { interval: 'PT5M', label: 'per 5 minutes' });
   assert.deepEqual(intervalFor('P1D', true), { interval: 'PT1M', label: 'per minute' });
   assert.deepEqual(intervalFor('P7D', false), { interval: 'PT1H', label: 'per hour' });
+});
+
+test('the subnet query is valid KQL: every operator after the table has a pipe', () => {
+  for (const words of [['wms'], ['hub', 'app'], []]) {
+    const kql = subnetKql(words);
+    assert.match(kql, /^resources \| where type =~ 'microsoft\.network\/virtualnetworks' \| mv-expand subnet = properties\.subnets /);
+    assert.doesNotMatch(kql, /[^|]\s+(mv-expand|project|take|where|summarize|extend)\s/, kql);
+  }
+  assert.doesNotMatch(subnetKql([]), /where\s+\|/);
+});
+
+test('the metric grain is one that the metric supports', () => {
+  const minute = { interval: 'PT1M', label: 'per minute' };
+  const used = { name: { value: 'UsedCapacity' }, metricAvailabilities: [{ timeGrain: 'PT1H' }, { timeGrain: 'P1D' }] };
+  assert.deepEqual(grainFor(used, minute), { interval: 'PT1H', label: 'per hour' });
+  assert.deepEqual(grainFor(used, { interval: 'P1D', label: 'per day' }), { interval: 'P1D', label: 'per day' });
+  const req = { name: { value: 'Requests' }, metricAvailabilities: [{ timeGrain: 'PT1M' }, { timeGrain: 'PT5M' }, { timeGrain: 'PT1H' }] };
+  assert.deepEqual(grainFor(req, minute), minute);
+  assert.deepEqual(grainFor(req, { interval: 'PT15M', label: 'x' }), { interval: 'PT1H', label: 'per hour' });
+  assert.deepEqual(grainFor({ name: { value: 'X' } }, minute), minute);
+  assert.deepEqual(grainFor({ name: { value: 'X' }, metricAvailabilities: [{ timeGrain: 'PT5M' }] }, { interval: 'P1D', label: 'per day' }), { interval: 'PT5M', label: 'per 5 minutes' });
 });

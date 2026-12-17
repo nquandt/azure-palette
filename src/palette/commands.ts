@@ -1,4 +1,4 @@
-import { browseTypeUrl, hashUrl, iamBlade, resourceUrl } from '../shared/portal.ts';
+import { browseTypeUrl, hashUrl, iamUrl, resourceUrl } from '../shared/portal.ts';
 import { typeLabel } from '../shared/resourceTypes.ts';
 import type { SearchItem } from './search.ts';
 
@@ -90,7 +90,7 @@ export function resourceActions(env: Env, item: SearchItem): Command[] {
   const actions: Command[] = [
     { id: 'open', title: 'Open', badge: '↵', opensPage: true, run: (ctx) => env.open(url(), ctx) },
     { id: 'open-alt', title: 'Open in new tab', badge: '⧉', run: () => env.open(url(), { alt: false, newTab: true }) },
-    { id: 'iam', title: 'Access control (IAM)', badge: 'IA', keywords: 'rbac roles permissions users', opensPage: true, run: (ctx) => env.open(url(iamBlade(item.id)), ctx) },
+    { id: 'iam', title: 'Access control (IAM)', badge: 'IA', keywords: 'rbac roles permissions users', opensPage: true, run: (ctx) => env.open(iamUrl(env.origin, env.tenantId, item.id), ctx) },
     { id: 'activity', title: 'Activity log', badge: 'AL', keywords: 'events eventlogs audit', opensPage: true, run: (ctx) => env.open(url('eventlogs'), ctx) },
     { id: 'tags', title: 'Tags', badge: 'TG', opensPage: true, run: (ctx) => env.open(url('tags'), ctx) },
     { id: 'locks', title: 'Locks', badge: 'LK', opensPage: true, run: (ctx) => env.open(url('locks'), ctx) },

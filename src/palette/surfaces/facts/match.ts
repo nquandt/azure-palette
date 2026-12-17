@@ -321,6 +321,21 @@ export function prettyPath(path: string): string {
 // ---------------------------------------------------------------------------
 // Subnets
 
+/** The ARG query for the subnets whose name, or whose vnet name, has all the words. */
+export function subnetKql(words: readonly string[]): string {
+  const name = words.map((w) => `(tolower(subnet.name) contains '${w.replace(/[^a-z0-9._-]/g, '')}' or tolower(name) contains '${w.replace(/[^a-z0-9._-]/g, '')}')`).join(' and ');
+  return [
+    "resources | where type =~ 'microsoft.network/virtualnetworks'",
+    '| mv-expand subnet = properties.subnets',
+    name ? `| where ${name}` : '',
+    '| project vnet = name, vnetId = id, name = tostring(subnet.name),',
+    '  prefix = tostring(coalesce(subnet.properties.addressPrefix, subnet.properties.addressPrefixes[0])),',
+    '  used = array_length(subnet.properties.ipConfigurations),',
+    '  delegation = tostring(subnet.properties.delegations[0].properties.serviceName)',
+    '| take 50 // palette-facts',
+  ].join(' ');
+}
+
 /** Free IPs in an IPv4 subnet: all addresses minus the 5 that Azure keeps, minus the used ones. Null for IPv6 or a bad prefix. */
 export function freeIps(prefix: string, used: number): { size: number; free: number } | null {
   const m = /^(\d{1,3})(\.\d{1,3}){3}\/(\d{1,2})$/.exec(prefix.trim());
@@ -341,6 +356,7 @@ export interface MetricDef {
   unit?: string;
   primaryAggregationType?: string;
   supportedAggregationTypes?: string[];
+  metricAvailabilities?: Array<{ timeGrain?: string }>;
 }
 
 /** The metric definition that matches the words best, or undefined. */
@@ -372,9 +388,36 @@ export function pickMetric(defs: readonly MetricDef[], words: readonly string[])
 }
 
 /** The bucket for a timespan: 1 minute up to 6 h (or when asked per minute), then 5 min, 1 h, 1 day. */
+function isoMinutes(d: string): number | undefined {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(d);
+  return m && d !== 'P' && d !== 'PT' ? Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : undefined;
+}
+
+function grainLabel(minutes: number): string {
+  if (minutes === 1) return 'per minute';
+  if (minutes < 60) return `per ${minutes} minutes`;
+  if (minutes === 60) return 'per hour';
+  if (minutes < 1440) return `per ${minutes / 60} hours`;
+  return minutes === 1440 ? 'per day' : `per ${minutes / 1440} days`;
+}
+
+/**
+ * The bucket the metric supports: the wanted one if it is listed, else the smallest larger one, else the
+ * largest. Some metrics (storage UsedCapacity) have only 1-hour grains, and other grains get a 400.
+ */
+export function grainFor(d: MetricDef, wanted: { interval: string; label: string }): { interval: string; label: string } {
+  const grains = [...new Set((d.metricAvailabilities ?? []).map((a) => a.timeGrain ?? ''))]
+    .map((g) => ({ g, min: isoMinutes(g) }))
+    .filter((x): x is { g: string; min: number } => !!x.min)
+    .sort((a, b) => a.min - b.min);
+  const want = isoMinutes(wanted.interval) ?? 1;
+  if (!grains.length || grains.some((x) => x.min === want)) return wanted;
+  const pick = grains.find((x) => x.min > want) ?? grains[grains.length - 1];
+  return { interval: pick.g, label: grainLabel(pick.min) };
+}
+
 export function intervalFor(timespan: string, perMinute: boolean): { interval: string; label: string } {
-  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(timespan);
-  const minutes = m ? Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 60;
+  const minutes = isoMinutes(timespan) ?? 60;
   if (perMinute && minutes <= 1440) return { interval: 'PT1M', label: 'per minute' };
   if (minutes <= 360) return { interval: 'PT1M', label: 'per minute' };
   if (minutes <= 1440) return { interval: 'PT5M', label: 'per 5 minutes' };

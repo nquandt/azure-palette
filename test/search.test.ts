@@ -142,15 +142,16 @@ test('search is fast on 100k items', () => {
   assert.ok(first < 500 && full < 500);
 });
 
-import { iamBlade, resourceUrl, tenantDomainFromUrl } from '../src/shared/portal.ts';
+import { iamUrl, resourceUrl, tenantDomainFromUrl } from '../src/shared/portal.ts';
 
 test('portal links use the form the portal uses', () => {
   const id = '/subscriptions/s/resourceGroups/rg/providers/Microsoft.App/containerApps/ca';
   assert.equal(resourceUrl('https://portal.azure.com', 'contoso.onmicrosoft.com', id), `https://portal.azure.com/#@contoso.onmicrosoft.com/resource${id}/overview`);
   assert.equal(resourceUrl('https://portal.azure.com', 'contoso.onmicrosoft.com', id, 'tags'), `https://portal.azure.com/#@contoso.onmicrosoft.com/resource${id}/tags`);
-  assert.equal(iamBlade(id), 'iamAccessControl');
-  assert.equal(iamBlade('/subscriptions/s/resourceGroups/rg'), 'users');
-  assert.equal(iamBlade('/subscriptions/s'), 'users');
+  const P = 'https://portal.azure.com';
+  assert.equal(iamUrl(P, 'c.onmicrosoft.com', id), `${P}/#view/Microsoft_Azure_AD/AccessControlBlade/scope/${encodeURIComponent(id)}`);
+  assert.equal(iamUrl(P, 'c.onmicrosoft.com', '/subscriptions/s/resourceGroups/rg'), `${P}/#@c.onmicrosoft.com/resource/subscriptions/s/resourceGroups/rg/users`);
+  assert.equal(iamUrl(P, '', '/subscriptions/s'), `${P}/#/resource/subscriptions/s/users`);
   assert.equal(tenantDomainFromUrl(`https://portal.azure.com/#@contoso.onmicrosoft.com/resource${id}/overview`), 'contoso.onmicrosoft.com');
   assert.equal(tenantDomainFromUrl('https://portal.azure.com/#@12345678-90ab-cdef-1234-567890abcdef/resource/x'), undefined);
   assert.equal(tenantDomainFromUrl('https://portal.azure.com/#home'), undefined);

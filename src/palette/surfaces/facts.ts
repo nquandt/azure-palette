@@ -20,7 +20,7 @@ import { h, svg } from '../dom.ts';
 import { findTime } from '../intent.ts';
 import type { SearchItem } from '../search.ts';
 import { failureView, reportButton } from './failure.ts';
-import { type FactAsk, type Leaf, type Match, type MetricDef, aggregationFor, bestLeaves, flatten, freeIps, intervalFor, parseFacts, pickMetric, prettyPath, wordsTitle } from './facts/match.ts';
+import { type FactAsk, type Leaf, type Match, type MetricDef, aggregationFor, bestLeaves, flatten, freeIps, grainFor, intervalFor, parseFacts, pickMetric, prettyPath, subnetKql, wordsTitle } from './facts/match.ts';
 import type { Surface, SurfaceContext, SurfaceProvider } from './types.ts';
 
 /** Resources on one card when the words fit more than one. */
@@ -249,17 +249,7 @@ export function subnetSurface(words: string[]): Surface {
   let started = false;
 
   async function load(ctx: SurfaceContext): Promise<void> {
-    const name = words.map((w) => `(tolower(subnet.name) contains '${w.replace(/[^a-z0-9._-]/g, '')}' or tolower(name) contains '${w.replace(/[^a-z0-9._-]/g, '')}')`).join(' and ');
-    const kql = [
-      "resources | where type =~ 'microsoft.network/virtualnetworks'",
-      'mv-expand subnet = properties.subnets',
-      `| where ${name}`,
-      '| project vnet = name, vnetId = id, name = tostring(subnet.name),',
-      '  prefix = tostring(coalesce(subnet.properties.addressPrefix, subnet.properties.addressPrefixes[0])),',
-      '  used = array_length(subnet.properties.ipConfigurations),',
-      '  delegation = tostring(subnet.properties.delegations[0].properties.serviceName)',
-      '| take 50 // palette-facts',
-    ].join(' ');
+    const kql = subnetKql(words);
     try {
       const r = await ctx.data.argQuery(kql, Object.keys(ctx.subscriptions), 50);
       rows = r.rows.map((x) => ({ vnet: String(x.vnet ?? ''), vnetId: String(x.vnetId ?? ''), name: String(x.name ?? ''), prefix: String(x.prefix ?? ''), used: Number(x.used ?? 0) || 0, delegation: String(x.delegation ?? '') }));
@@ -289,14 +279,16 @@ export function subnetSurface(words: string[]): Surface {
         ...['Subnet', 'Prefix', 'Used', 'Free'].map((t) => h('div', { class: 'ap-label' }, t)),
         ...rows.flatMap((r) => {
           const f = freeIps(r.prefix, r.used);
+          // A delegated subnet (Container Apps, App Service, ...) holds platform IPs that ARG does not list.
+          const unsure = !!r.delegation && !r.used;
           const open = h('button', { class: 'ap-facts-open', type: 'button', title: `Open ${r.vnet}` }, r.name);
           open.addEventListener('click', () => ctx.env.open(resourceUrl(ctx.env.origin, ctx.env.tenantId, r.vnetId, 'subnets'), { alt: false }));
           const low = f && f.size > 0 && f.free / f.size < 0.1;
           return [
             h('div', null, open, h('div', { class: 'ap-muted ap-facts-sub' }, [r.vnet, r.delegation].filter(Boolean).join(' · '))),
             h('div', { class: 'ap-mono' }, r.prefix || '—'),
-            h('div', { class: 'ap-mono' }, String(r.used)),
-            h('div', { class: `ap-mono ap-facts-free${low ? ' ap-warn' : ''}` }, f ? `${f.free} of ${f.size}` : '—'),
+            h('div', { class: 'ap-mono', title: unsure ? 'Delegated subnet: the service IPs are not listed' : '' }, unsure ? '?' : String(r.used)),
+            h('div', { class: `ap-mono ap-facts-free${low ? ' ap-warn' : ''}` }, f ? `${unsure ? 'up to ' : ''}${f.free} of ${f.size}` : '—'),
           ];
         }),
       );
@@ -367,7 +359,8 @@ export function metricSurface(ask: FactAsk, first: SearchItem, others: SearchIte
   let token = 0;
   // "per minute" is the bucket, not the time span.
   const time = findTime(query.replace(/\b(per|a|each|every)\s+min(ute)?s?\b/gi, ' ')) ?? { timespan: 'PT1H', label: 'last hour' };
-  const bucket = intervalFor(time.timespan, !!ask.perMinute);
+  const wanted = intervalFor(time.timespan, !!ask.perMinute);
+  let bucket = wanted;
 
   async function load(ctx: SurfaceContext): Promise<void> {
     const my = ++token;
@@ -385,6 +378,7 @@ export function metricSurface(ask: FactAsk, first: SearchItem, others: SearchIte
         return;
       }
       agg = aggregationFor(def);
+      bucket = grainFor(def, wanted);
       const params = new URLSearchParams({ 'api-version': METRICS_API, timespan: time.timespan, interval: bucket.interval, metricnames: def.name.value, aggregation: agg });
       const m = await ctx.data.armRequest('GET', `${at}/metrics?${params}`, METRICS_API);
       if (my !== token) return;

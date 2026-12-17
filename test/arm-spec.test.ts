@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { API, CATALOG } from '../src/palette/surfaces/act/catalog.ts';
+import { API, CATALOG, ROLLOUT } from '../src/palette/surfaces/act/catalog.ts';
 import { VERSION } from '../src/shared/version.ts';
 
 type Spec = Record<string, { v: string; a?: string[]; b?: string[] }>;
@@ -32,13 +32,17 @@ test('arm spec: each Act operation exists in the specs, with the right body', ()
     const withBody = spec.b?.includes(action);
     assert.ok(plain || withBody, `${def.type} ${def.verb}: ${type} has no POST ${action} (it has ${[...(spec.a ?? []), ...(spec.b ?? [])].join(', ')})`);
     if (withBody) assert.notEqual(def.body, undefined, `${def.type} ${def.verb}: ${action} needs a body`);
-    assert.equal(def.apiVersion, spec.v, `${def.type} ${def.verb}: api-version ${def.apiVersion}, the newest stable is ${spec.v}`);
+    assert.equal(def.apiVersion, ROLLOUT[def.type] ?? spec.v, `${def.type} ${def.verb}: api-version ${def.apiVersion}, the newest stable is ${spec.v}`);
     assert.equal(def.permission.toLowerCase(), `${type}/${action}/action`.toLowerCase(), `${def.type} ${def.verb}: permission`);
   }
 });
 
 test('arm spec: the API table has the newest stable api-version of each type', () => {
   for (const [type, v] of Object.entries(API)) assert.equal(v, SPEC[type]?.v, type);
+});
+
+test('arm spec: a ROLLOUT version is older than the spec version', () => {
+  for (const [type, v] of Object.entries(ROLLOUT)) assert.ok(v < API[type]!, `${type}: ROLLOUT ${v} is not older than ${API[type]}; remove the row`);
 });
 
 test('arm spec: the version constant matches the manifest', () => {

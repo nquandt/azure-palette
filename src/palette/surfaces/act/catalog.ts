@@ -39,7 +39,17 @@ export const API: Record<string, string> = {
   'microsoft.network/applicationgateways': '2026-05-01',
   'microsoft.logic/workflows': '2019-05-01',
 };
-const api = (type: string) => API[type]!;
+
+/**
+ * Types whose newest spec version ARM does not serve yet (the call fails with InvalidResourceType or
+ * NoRegisteredProviderFound). Check with GET /subscriptions/{id}/providers/{namespace}?api-version=2021-04-01
+ * (resourceTypes[].apiVersions). Remove a row when ARM lists the API version.
+ */
+export const ROLLOUT: Record<string, string> = {
+  'microsoft.web/sites': '2026-08-01',
+  'microsoft.web/sites/slots': '2026-08-01',
+};
+const api = (type: string) => ROLLOUT[type] ?? API[type]!;
 
 export interface ActionDef {
   /** Lower-case resource type. */

@@ -6,7 +6,7 @@
  * list of matched resources (id, name, type) and the results of the read-only calls
  * that the palette makes for it. It never gets a token. Ask makes no writes.
  */
-import { iamBlade, resourceUrl } from '../../shared/portal.ts';
+import { iamUrl, resourceUrl } from '../../shared/portal.ts';
 import { h } from '../dom.ts';
 import type { SearchItem } from '../search.ts';
 import {
@@ -179,7 +179,8 @@ function askSurface(question: string): Surface {
       ctx.env.copy(a.text, 'Text');
       return;
     }
-    const blade = a.page === 'iam' ? iamBlade(a.id) : a.page === 'activity' ? 'activitylog' : a.page;
+    if (a.page === 'iam') return ctx.env.open(iamUrl(ctx.env.origin, ctx.env.tenantId, a.id), { alt: false });
+    const blade = a.page === 'activity' ? 'activitylog' : a.page;
     ctx.env.open(resourceUrl(ctx.env.origin, ctx.env.tenantId, a.id, blade), { alt: false });
   }
 
