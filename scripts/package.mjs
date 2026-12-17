@@ -4,8 +4,8 @@
 // the store gives the extension its own ID. (After the first upload, copy the store's public key
 // into src/manifest.json, so that local builds get the store's ID. See README, "Publishing".)
 import { execSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
 
 execSync('node build.mjs', { stdio: 'inherit' });
@@ -28,9 +28,15 @@ const files = [];
 const parts = [];
 const central = [];
 let offset = 0;
+// The same files, not zipped, in release/chrome/: CI uploads this folder as the build artifact, and
+// GitHub zips it, so the artifact download is a store upload with manifest.json at the root.
+const STAGE = 'release/chrome';
+rmSync(STAGE, { recursive: true, force: true });
 for (const p of files) {
   const name = relative(DIST, p).split('\\').join('/');
   const data = name === 'manifest.json' ? Buffer.from(JSON.stringify(manifest, null, 2)) : readFileSync(p);
+  mkdirSync(dirname(join(STAGE, name)), { recursive: true });
+  writeFileSync(join(STAGE, name), data);
   const packed = deflateRawSync(data, { level: 9 });
   const crc = crc32(data);
   const n = Buffer.from(name);
