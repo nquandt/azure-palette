@@ -4,6 +4,8 @@ import { K, getMeta, getSyncStatus } from '../shared/storage.ts';
 import { MODEL_BYTES, deleteModel, downloadModel as downloadLocal } from '../model/files.ts';
 import type { AuthStatus, Capabilities, Settings } from '../shared/types.ts';
 import { type AskStatus, endpointOrigin, isAzureAiHost, setAskKey } from '../background/ask.ts';
+import type { SignInResult } from '../background/auth.ts';
+import { ADMIN_PERMS, GRAPH_ORIGIN, type GraphPerm } from '../shared/entra.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -82,6 +84,7 @@ let aiBusy = false;
 async function renderFeatures(refresh = false): Promise<void> {
   const [caps, settings] = await Promise.all([bg<Capabilities>({ type: 'caps/get', refresh }).catch(() => undefined), getSettings()]);
   if (!caps) return;
+  renderPerms(caps, settings.entra);
   $('logs-state').textContent = LOGS_TEXT[caps.logs];
   $('logs-state').dataset.on = String(caps.logs === 'granted');
   const btn = $<HTMLButtonElement>('logs-enable');
@@ -95,6 +98,34 @@ async function renderFeatures(refresh = false): Promise<void> {
   $('ai-download').textContent = local ? `Download the model (${Math.round(MODEL_BYTES / 1e6)} MB)` : 'Download the model';
   $('ai-remove').hidden = !(local && caps.ai === 'available');
 }
+
+const GRAPH_PERMS: GraphPerm[] = ['users', 'apps', 'groups'];
+
+/** Section 2: a permission that the user has is checked and locked; the others wait for a click. */
+function renderPerms(caps: Capabilities, entraOn: boolean): void {
+  const show = (id: string, granted: boolean, admin: boolean, off = false) => {
+    const box = $<HTMLInputElement>(`perm-${id}`);
+    const tag = $(`perm-${id}-tag`);
+    box.disabled = granted || off;
+    if (granted) box.checked = true;
+    tag.textContent = granted ? 'granted' : off ? 'off in settings' : admin ? 'admin' : '';
+    tag.className = `tag${granted ? ' on' : admin && !off ? ' admin' : ''}`;
+  };
+  show('logs', caps.logs === 'granted', false);
+  for (const p of GRAPH_PERMS) show(p, caps.graph[p], ADMIN_PERMS.includes(p), !entraOn);
+}
+
+/** The permissions that are checked and not granted yet. */
+function wantedPerms(): { logs: boolean; graph: GraphPerm[] } {
+  const want = (id: string) => {
+    const box = $<HTMLInputElement>(`perm-${id}`);
+    return box.checked && !box.disabled;
+  };
+  return { logs: want('logs'), graph: GRAPH_PERMS.filter(want) };
+}
+
+let adminLink = '';
+const PERM_NAME: Record<GraphPerm, string> = { users: 'User.ReadBasic.All', apps: 'Application.Read.All', groups: 'GroupMember.Read.All' };
 
 /** The small local model: download, check and keep its files. */
 async function downloadLocalModel(): Promise<void> {
@@ -311,6 +342,9 @@ async function init(): Promise<void> {
   const facts = $<HTMLInputElement>('facts');
   facts.checked = s.facts;
   facts.addEventListener('change', () => save({ facts: facts.checked }));
+  const entra = $<HTMLInputElement>('entra');
+  entra.checked = s.entra;
+  entra.addEventListener('change', () => save({ entra: entra.checked }).then(() => renderFeatures(true)));
   lockManaged(managed);
 
   $('grant').addEventListener('click', async () => {
@@ -355,13 +389,32 @@ async function init(): Promise<void> {
 
   $('signin').addEventListener('click', async () => {
     $('auth-error').hidden = true;
+    $('admin-consent').hidden = true;
+    const want = wantedPerms();
+    // The browser asks for the hosts first: that needs the click.
+    const origins = [...(want.logs ? [LOGS_ORIGIN] : []), ...(want.graph.length ? [GRAPH_ORIGIN] : [])];
+    if (origins.length && !(await chrome.permissions.request({ origins }).catch(() => false))) {
+      want.logs = false;
+      want.graph = [];
+    }
     try {
-      await bg({ type: 'auth/signIn' });
+      const res = await bg<SignInResult>({ type: 'auth/signIn', perms: want });
+      if (res.needsAdmin?.length) {
+        adminLink = res.adminConsentUrl ?? '';
+        $('admin-consent-text').textContent =
+          `You are signed in. An admin must grant ${res.needsAdmin.map((p) => PERM_NAME[p]).join(' and ')}. ` +
+          'Send the admin link to an admin of your tenant. After they open it and accept, click Sign in again.';
+        $('admin-consent').hidden = false;
+      }
     } catch (e) {
       $('auth-error').textContent = (e as Error).message;
       $('auth-error').hidden = false;
     }
     renderAuth();
+    renderFeatures(true);
+  });
+  $('admin-consent-copy').addEventListener('click', () => {
+    navigator.clipboard.writeText(adminLink).then(() => ($('admin-consent-copy').textContent = 'Copied'));
   });
   $('signout').addEventListener('click', async () => {
     await bg({ type: 'auth/signOut' });

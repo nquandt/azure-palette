@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   askEndpoint: '',
   askModel: '',
   askAuth: 'entra',
+  entra: true,
 };
 
 const KEYS = Object.keys(DEFAULT_SETTINGS) as Array<keyof Settings>;

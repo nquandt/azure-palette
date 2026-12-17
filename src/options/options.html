@@ -69,6 +69,19 @@
           </div>
         </div>
         <div id="auth-error" class="error" hidden></div>
+        <div id="perms" class="perms">
+          <div class="muted">Permissions to ask for. Select them, then click <b>Sign in</b>. Each one is delegated: the extension reads only what your account can read.</div>
+          <label class="check perm"><input type="checkbox" checked disabled /> <span><b>Azure resources</b> · <code>Azure Service Management / user_impersonation</code><small class="muted">Necessary. Finds your resources and opens their pages.</small></span><em class="tag on">necessary</em></label>
+          <label class="check perm"><input type="checkbox" id="perm-logs" /> <span><b>Log results</b> · <code>Log Analytics API / Data.Read</code><small class="muted">Shows log rows in the palette.</small></span><em id="perm-logs-tag" class="tag"></em></label>
+          <label class="check perm"><input type="checkbox" id="perm-users" /> <span><b>Entra users</b> · <code>Microsoft Graph / User.ReadBasic.All</code><small class="muted">Finds users by ID or name: name and email only.</small></span><em id="perm-users-tag" class="tag"></em></label>
+          <label class="check perm"><input type="checkbox" id="perm-apps" /> <span><b>Entra apps</b> · <code>Microsoft Graph / Application.Read.All</code><small class="muted">Finds app registrations and enterprise apps (also managed identities) by ID or name. Shows secret end dates, never the secrets. An admin must grant it.</small></span><em id="perm-apps-tag" class="tag"></em></label>
+          <label class="check perm"><input type="checkbox" id="perm-groups" /> <span><b>Entra groups</b> · <code>Microsoft Graph / GroupMember.Read.All</code><small class="muted">Finds groups by ID or name, with member counts and owners. An admin must grant it.</small></span><em id="perm-groups-tag" class="tag"></em></label>
+          <small class="muted">Without the Entra permissions, a pasted ID still gives links to the portal pages. To remove a permission that you gave, go to <b>myapps.microsoft.com</b> (your own consent) or ask your admin.</small>
+          <div id="admin-consent" class="notice" hidden>
+            <span id="admin-consent-text"></span>
+            <button id="admin-consent-copy" class="secondary">Copy the admin link</button>
+          </div>
+        </div>
       </section>
 
       <section>
@@ -182,6 +195,13 @@
             <div id="logs-error" class="error" hidden></div>
           </div>
           <button id="logs-enable">Turn on</button>
+        </div>
+        <div class="feature">
+          <div>
+            <b>Entra ID lookups</b>
+            <div class="muted">Paste an app (client) ID or an object ID, or type <code>app: payments</code>, <code>user: jane</code>, <code>entra: sql admins</code>. The palette finds app registrations, enterprise apps, managed identities, users and groups, and opens their pages in the portal or the Entra admin center. Reads only. Select the Entra permissions in <b>2. Account</b>.</div>
+          </div>
+          <label class="check"><input type="checkbox" id="entra" /> On</label>
         </div>
         <div class="feature">
           <div>

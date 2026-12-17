@@ -5,6 +5,8 @@ import { DEFAULT_SETTINGS } from '../src/shared/settings.ts';
 import type { AuthStatus, Capabilities, IndexMeta, RecentEntry, ResourceTuple, Settings } from '../src/shared/types.ts';
 import { packTags } from '../src/palette/enrich.ts';
 import { mockArg, mockArm, mockAsk } from './mocks/index.ts';
+import { mockEntraDetails, mockEntraLookup, mockEntraSearch } from './mocks/entra.ts';
+import { KINDS_OF, type EntraKind } from '../src/shared/entra.ts';
 import { estateRows } from '../test/fixtures/estate.ts';
 import { generateTenant, type NamingStyle } from '../test/fixtures/tenant-gen.ts';
 import type { MockCtx } from './mocks/types.ts';
@@ -93,7 +95,10 @@ const caps: Capabilities = {
   signedIn: true,
   logs: (params.get('logs') as Capabilities['logs'] | null) ?? 'needs-permission',
   ai: localAi ? 'available' : ((params.get('ai') as Capabilities['ai'] | null) ?? 'off'),
+  // ?graph=none|users|all: the Microsoft Graph permissions (default all).
+  graph: { users: params.get('graph') !== 'none', apps: !/none|users/.test(params.get('graph') ?? ''), groups: !/none|users/.test(params.get('graph') ?? '') },
 };
+const readable = (): EntraKind[] => (Object.keys(KINDS_OF) as Array<keyof typeof KINDS_OF>).flatMap((p) => (caps.graph[p] ? KINDS_OF[p] : []));
 const logEl = document.getElementById('log')!;
 const log = (s: string) => (logEl.textContent = `${s}\n${logEl.textContent}`);
 
@@ -190,6 +195,9 @@ const data: PaletteData = {
   armRequest: (method, path, apiVersion, body) => mockArm(mockCtx, method, path, apiVersion, body),
   argQuery: (query, subscriptions, top) => mockArg(mockCtx, query, subscriptions, top),
   askChat: (request) => mockAsk(mockCtx, request),
+  entraLookup: (guid) => mockEntraLookup(mockCtx, guid, readable()),
+  entraSearch: (q, kinds) => mockEntraSearch(mockCtx, q, (kinds ?? ['app', 'sp', 'group', 'user']).filter((k) => readable().includes(k))),
+  entraDetails: (o) => mockEntraDetails(mockCtx, o),
   onChange: (cb) => listeners.push(cb),
 };
 
@@ -216,6 +224,10 @@ document.getElementById('open')!.addEventListener('click', () => palette.open())
 document.getElementById('theme')!.addEventListener('click', () => {
   const dark = document.body.classList.toggle('fxs-mode-dark');
   document.body.classList.toggle('fxs-mode-light', !dark);
+});
+document.getElementById('ctx-entra')!.addEventListener('click', () => {
+  currentUrl = 'https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationMenuBlade/~/Overview/appId/6f2c9a1e-4b7d-4c3e-9a8f-1d2e3f4a5b6c';
+  log(`current page: ${currentUrl}`);
 });
 document.getElementById('ctx')!.addEventListener('click', () => {
   currentUrl = `https://portal.azure.com/#@contoso.onmicrosoft.com/resource${rows.find((r) => r[1] === 'ca-orders-api-prod')![0]}/overview`;

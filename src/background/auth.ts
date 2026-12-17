@@ -5,6 +5,7 @@
  * redirect URI from chrome.identity.getRedirectURL(). The token request goes
  * from the service worker with an Origin header, which the SPA platform requires.
  */
+import { ADMIN_PERMS, GRAPH_SCOPE, type GraphPerm } from '../shared/entra.ts';
 import { getSecret, removeSecret, setSecret } from '../shared/secrets.ts';
 import { getSettings } from '../shared/settings.ts';
 import { K } from '../shared/storage.ts';
@@ -12,15 +13,28 @@ import type { AuthStatus } from '../shared/types.ts';
 
 const AUTHORITY = 'https://login.microsoftonline.com';
 /** The APIs the extension calls. ARM is always necessary; the others are optional features. */
-export type Api = 'arm' | 'logs' | 'ask';
+export type Api = 'arm' | 'logs' | 'ask' | 'graph';
 const API_SCOPE: Record<Api, string> = {
   arm: 'https://management.azure.com/user_impersonation',
   logs: 'https://api.loganalytics.io/Data.Read',
   // Ask in 'entra' mode: Azure OpenAI (Azure AI services) with the user's own token.
   ask: 'https://cognitiveservices.azure.com/user_impersonation',
+  // Entra lookups: .default gives a token with each Graph permission that the user or an admin
+  // granted (see GRAPH_SCOPE). The palette checks the token's "scp" claim for what it can read.
+  graph: 'https://graph.microsoft.com/.default',
 };
+const GRAPH = 'https://graph.microsoft.com/';
+const graphScopes = (perms: readonly GraphPerm[]) => perms.map((p) => GRAPH + GRAPH_SCOPE[p]).join(' ');
 const BASE_SCOPES = 'offline_access openid profile';
 const scopesFor = (api: Api) => `${API_SCOPE[api]} ${BASE_SCOPES}`;
+/** The scopes of the first resource in a scope list, and the base scopes. */
+export function tokenScope(scope: string): string {
+  const all = scope.split(/\s+/).filter(Boolean);
+  const base = new Set(BASE_SCOPES.split(' '));
+  const first = all.find((s) => !base.has(s));
+  const resource = first?.slice(0, first.lastIndexOf('/') + 1);
+  return [...all.filter((s) => !base.has(s) && resource && s.startsWith(resource)), BASE_SCOPES].join(' ');
+}
 
 interface Token {
   accessToken: string;
@@ -95,7 +109,7 @@ function randomString(n: number): string {
   return b64url(crypto.getRandomValues(new Uint8Array(n)));
 }
 
-function decodeJwt(token: string): Record<string, unknown> {
+export function decodeJwt(token: string): Record<string, unknown> {
   try {
     const part = token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
     const json = decodeURIComponent(
@@ -140,8 +154,12 @@ async function storeTokens(json: Record<string, unknown>, prev: AuthState, api: 
   return state;
 }
 
-/** Runs the browser sign-in flow. With interactive=false it only succeeds if no UI is needed. */
-async function authorize(interactive: boolean, loginHint?: string, api: Api = 'arm'): Promise<AuthState> {
+/**
+ * Runs the browser sign-in flow. With interactive=false it only succeeds if no UI is needed.
+ * scope: the scopes to consent to (default: the API's own). The token is for the first resource
+ * in it; a consent for the other resources stays, so their refresh works later.
+ */
+async function authorize(interactive: boolean, loginHint?: string, api: Api = 'arm', scope = scopesFor(api)): Promise<AuthState> {
   const settings = await getSettings();
   if (!settings.clientId) {
     throw new AuthError('no_client_id', 'Set the application (client) ID in the extension settings.');
@@ -157,7 +175,7 @@ async function authorize(interactive: boolean, loginHint?: string, api: Api = 'a
     response_type: 'code',
     response_mode: 'query',
     redirect_uri: redirectUri(),
-    scope: scopesFor(api),
+    scope,
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
@@ -188,7 +206,8 @@ async function authorize(interactive: boolean, loginHint?: string, api: Api = 'a
     code,
     redirect_uri: redirectUri(),
     code_verifier: verifier,
-    scope: scopesFor(api),
+    // The token endpoint takes the scopes of one resource only: the first one.
+    scope: tokenScope(scope),
   });
   return storeTokens(json, api === 'arm' ? {} : await load(), api);
 }
@@ -205,9 +224,59 @@ export async function consentAsk(): Promise<void> {
   await authorize(true, s.account, 'ask');
 }
 
-export async function signIn(): Promise<AuthStatus> {
-  await authorize(true);
-  return authStatus();
+/** Asks the user (or an admin) to consent to Microsoft Graph read permissions. */
+export async function consentGraph(perms: readonly GraphPerm[]): Promise<void> {
+  if (!perms.length) return;
+  const s = await load();
+  await authorize(true, s.account, 'graph', `${graphScopes(perms)} ${BASE_SCOPES}`);
+}
+
+/** The link that an admin opens to grant the Graph permissions for the whole organization. */
+export async function adminConsentUrl(perms: readonly GraphPerm[]): Promise<string> {
+  const [s, settings] = await Promise.all([load(), getSettings()]);
+  const tenant = s.tenantId || settings.tenant || 'organizations';
+  const url = new URL(`${AUTHORITY}/${encodeURIComponent(tenant)}/v2.0/adminconsent`);
+  url.search = new URLSearchParams({ client_id: settings.clientId, scope: graphScopes(perms), redirect_uri: redirectUri() }).toString();
+  return url.toString();
+}
+
+/** The permissions to ask for at sign-in. ARM is always in. */
+export interface SignInPerms {
+  graph?: GraphPerm[];
+  logs?: boolean;
+}
+
+export interface SignInResult extends AuthStatus {
+  /** Admin-only Graph permissions that the user could not grant. */
+  needsAdmin?: GraphPerm[];
+  adminConsentUrl?: string;
+  adminError?: string;
+}
+
+/**
+ * Signs in with ARM and the permissions that a user can grant, in one consent.
+ * Then, if asked, the admin-only Graph permissions in a second step: when the user
+ * cannot grant them, the sign-in still works, and the result says what an admin must do.
+ */
+export async function signIn(perms: SignInPerms = {}): Promise<SignInResult> {
+  const graph = perms.graph ?? [];
+  const user = graph.filter((p) => !ADMIN_PERMS.includes(p));
+  const admin = graph.filter((p) => ADMIN_PERMS.includes(p));
+  const extra = [graphScopes(user), perms.logs ? API_SCOPE.logs : ''].filter(Boolean).join(' ');
+  const s = await load();
+  // Signed in already: no account picker, the same account gets the new consents.
+  await authorize(true, s.account, 'arm', `${API_SCOPE.arm} ${extra} ${BASE_SCOPES}`.replace(/\s+/g, ' '));
+  const out: SignInResult = await authStatus();
+  if (admin.length) {
+    try {
+      await consentGraph(admin);
+    } catch (e) {
+      out.needsAdmin = admin;
+      out.adminConsentUrl = await adminConsentUrl(admin);
+      out.adminError = (e as Error).message;
+    }
+  }
+  return out;
 }
 
 const inflight = new Map<Api, Promise<string>>();

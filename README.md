@@ -190,6 +190,7 @@ Type what you want: a verb and some words for the resource, in any order. This n
 
 Each feature shows only when it can work. Otherwise it uses a smaller form:
 
+- **Entra ID lookups.** Paste an app (client) ID or an object ID: the palette shows the app registration, enterprise app, managed identity, user or group, and Tab shows its facts (secret end dates, owners, redirect URIs), its pages, and its Azure role assignments. `app: payments`, `sp:`, `user: jane` and `entra: sql admins` search by name. On the settings page (Account), select the Microsoft Graph permissions before you click **Sign in**: `User.ReadBasic.All` (a user can consent), `Application.Read.All` and `GroupMember.Read.All` (an admin must grant them; the settings page gives the admin consent link). Without them, a pasted ID still gives links to the portal pages, and the role assignments come from Resource Graph. The palette also works on `entra.microsoft.com`. Secret values are never read.
 - **Log results.** In the settings (Features), click **Turn on**. The browser asks to allow `api.loganalytics.azure.com`, and Entra ID asks for consent to Log Analytics `Data.Read`. Then the palette runs the query and shows the rows. Without this access, the same row opens the portal Logs blade with the query and the time span.
 - **Container apps.** Their console logs are in the workspace of the environment, so the extension finds that workspace with ARM and filters on the app name.
 - **Text understanding (off by default).** In the settings (Features), set **Text understanding**:

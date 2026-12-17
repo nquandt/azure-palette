@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-17
 
-Palette for Azure is a browser extension. It adds a command palette to the Azure portal. It is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.
+Palette for Azure is a browser extension. It adds a command palette to the Azure portal and the Microsoft Entra admin center. It is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.
 
 ## Summary
 
@@ -21,14 +21,16 @@ Palette for Azure is a browser extension. It adds a command palette to the Azure
 | Settings (client ID, tenant, feature switches) | To remember your choices | `chrome.storage.sync`. If you turn on Chrome sync, Google syncs the settings between your browsers. |
 | An API key for an AI endpoint (optional) | The Ask feature, if you use key mode | IndexedDB of the extension, on your device only. It is never synced. |
 | A small language model (optional) | Local text matching | The browser cache on your device |
+| Entra ID objects that you look up (names, IDs, types, owners, end dates of secrets and certificates), optional | To show them in the palette | Memory only, for a few minutes. Never stored. The extension never reads the value of a secret. |
 
-The extension reads the address of the Azure portal page to find the resource that you look at. It does not read or keep your browsing history.
+The extension reads the address of the Azure portal or Entra admin center page to find the resource that you look at. It does not read or keep your browsing history.
 
 ## Where data goes
 
 - `login.microsoftonline.com`: sign-in, with the app registration that you or your IT set.
 - `management.azure.com`: Azure Resource Graph, Azure Resource Manager and Azure Monitor calls, as you.
 - `api.loganalytics.azure.com`: Log Analytics queries, only if you allow this host.
+- `graph.microsoft.com`: Entra ID lookups (app registrations, enterprise apps, users, groups), read only, only if you allow this host and give the Graph permissions.
 - `huggingface.co`: download of the local model files, only if you turn on the local model. The extension sends no personal data in this download.
 - Your AI endpoint: only if you configure Ask. The extension sends your question, and the resource details that the answer needs, to the endpoint that you or your IT set. That service's own privacy terms apply.
 
@@ -36,7 +38,7 @@ Each call goes from your browser directly to that service. No call goes through 
 
 ## Limited Use
 
-The extension's use of user data follows the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies), including the Limited Use requirements. The extension uses data only for its single purpose: a command palette for the Azure portal.
+The extension's use of user data follows the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies), including the Limited Use requirements. The extension uses data only for its single purpose: a command palette for the Azure portal and the Entra admin center.
 
 ## Delete your data
 

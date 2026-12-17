@@ -2,13 +2,14 @@ import type { ArgResult, ArmMethod, ArmResult } from '../../src/shared/types.ts'
 import { ArmError, armErrorInfo } from '../../src/shared/armError.ts';
 import { actMock } from './act.ts';
 import { askMock } from './ask.ts';
+import { entraMock } from './entra.ts';
 import { factsMock } from './facts.ts';
 import { formMock } from './form.ts';
 import { logsMock } from './logs.ts';
 import { queryMock } from './query.ts';
 import type { MockCtx } from './types.ts';
 
-const MOCKS = [factsMock, actMock, formMock, queryMock, askMock, logsMock];
+const MOCKS = [entraMock, factsMock, actMock, formMock, queryMock, askMock, logsMock];
 const wait = () => new Promise((r) => setTimeout(r, 250));
 
 export async function mockArm(ctx: MockCtx, method: ArmMethod, path: string, apiVersion: string, body?: unknown): Promise<ArmResult> {

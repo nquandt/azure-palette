@@ -11,6 +11,7 @@ import { aiAvailability } from './ai.ts';
 import { AuthError, authStatus, getAccessToken } from './auth.ts';
 import { isArmPath } from './arm.ts';
 import { argRequest } from './sync.ts';
+import { graphState } from './graph.ts';
 
 export const LOGS_ORIGIN = 'https://api.loganalytics.azure.com/*';
 const LOGS_API = 'https://api.loganalytics.azure.com/v1';
@@ -55,11 +56,12 @@ async function localAvailability(): Promise<Capabilities['ai']> {
 
 export async function getCapabilities(refresh = false): Promise<Capabilities> {
   const [auth, settings] = await Promise.all([authStatus(), getSettings()]);
-  const [logs, ai] = await Promise.all([
+  const [logs, ai, graph] = await Promise.all([
     auth.signedIn ? logsState(auth.account, refresh) : Promise.resolve<Capabilities['logs']>('unknown'),
     settings.ai === 'off' ? Promise.resolve<Capabilities['ai']>('off') : settings.ai === 'local' ? localAvailability() : aiAvailability(),
+    auth.signedIn ? graphState(auth.account, refresh) : Promise.resolve({ users: false, apps: false, groups: false }),
   ]);
-  return { signedIn: auth.signedIn, logs, ai };
+  return { signedIn: auth.signedIn, logs, ai, graph };
 }
 
 async function armGet(id: string, apiVersion: string): Promise<Record<string, unknown>> {

@@ -53,6 +53,8 @@ export interface Settings {
   askModel: string;
   /** Ask: 'entra' = Azure OpenAI with the user's Entra token; 'key' = an API key the user enters (kept in storage.local). */
   askAuth: 'entra' | 'key';
+  /** Entra ID lookups (app registrations, enterprise apps, users, groups). Off: no Microsoft Graph calls. */
+  entra: boolean;
 }
 
 /**
@@ -106,6 +108,8 @@ export interface Capabilities {
   logs: 'granted' | 'needs-permission' | 'needs-consent' | 'unknown';
   /** State of the browser's on-device model. 'off' if the setting is off. */
   ai: 'off' | 'available' | 'downloadable' | 'downloading' | 'unavailable';
+  /** The Microsoft Graph permissions that the user has (all false: the Entra lookups give portal links only). */
+  graph: Record<import('./entra.ts').GraphPerm, boolean>;
 }
 
 /**
@@ -133,7 +137,7 @@ export interface RecentEntry {
 /** Messages that go to the background service worker. */
 export type BgMessage =
   | { type: 'auth/status' }
-  | { type: 'auth/signIn' }
+  | { type: 'auth/signIn'; perms?: import('../background/auth.ts').SignInPerms }
   | { type: 'auth/signOut' }
   | { type: 'sync/start' }
   | { type: 'index/clear' }
@@ -154,7 +158,13 @@ export type BgMessage =
   /** A Resource Graph query (read-only). */
   | { type: 'arg/query'; query: string; subscriptions?: string[]; top?: number }
   /** Ask: one request to the team's model. The shape belongs to src/background/ask.ts. */
-  | { type: 'ask/chat'; request: unknown };
+  | { type: 'ask/chat'; request: unknown }
+  /** Entra: the objects with a GUID (object ID or app ID). */
+  | { type: 'entra/lookup'; guid: string }
+  /** Entra: objects whose name has the words. */
+  | { type: 'entra/search'; q: string; kinds?: import('./entra.ts').EntraKind[] }
+  /** Entra: the facts of one object (metadata only). */
+  | { type: 'entra/details'; kind: import('./entra.ts').EntraKind; id: string; appId?: string };
 
 export type ArmMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

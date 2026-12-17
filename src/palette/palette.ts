@@ -1,4 +1,4 @@
-import { resourceIdCandidates, resourceUrl, tenantDomainFromUrl } from '../shared/portal.ts';
+import { iamUrl, resourceIdCandidates, resourceUrl, tenantDomainFromUrl } from '../shared/portal.ts';
 import { typeBadge, typeColor } from '../shared/resourceTypes.ts';
 import { DEFAULT_SETTINGS } from '../shared/settings.ts';
 import { type LogQuery, hasAppLogs, logQuery, logsPortalUrl } from '../shared/logs.ts';
@@ -19,6 +19,8 @@ import { actSurface } from './surfaces/act.ts';
 import { type ActVerb, findAction } from './surfaces/act/catalog.ts';
 import type { Surface, SurfaceContext } from './surfaces/types.ts';
 import { logsSurface } from './surfaces/logs.ts';
+import { BUILTIN_ROLES, type EntraDetails, type EntraKind, type EntraObject, ENTRA_ORIGIN, KINDS_OF, KIND_LABEL, entraFromUrl, entraPrefix, guidOf, isEntraHost, roleAssignmentsQuery, searchText } from '../shared/entra.ts';
+import { type EntraEnv, guidLinkCommands, objectCommand, objectGroups, rolesCommand } from './entra.ts';
 
 /** Where the palette gets its data. The extension and the test harness each give one. */
 export interface PaletteData {
@@ -50,6 +52,12 @@ export interface PaletteData {
   argQuery(query: string, subscriptions?: string[], top?: number): Promise<ArgResult>;
   /** Ask: one request to the team's model (shape: src/background/ask.ts). */
   askChat(request: unknown): Promise<unknown>;
+  /** Entra: the objects with a GUID; unread: the kinds without a Graph permission. */
+  entraLookup(guid: string): Promise<{ objects: EntraObject[]; unread: EntraKind[] }>;
+  /** Entra: objects whose name has the words. */
+  entraSearch(q: string, kinds?: EntraKind[]): Promise<EntraObject[]>;
+  /** Entra: the facts of one object (metadata only). */
+  entraDetails(o: Pick<EntraObject, 'kind' | 'id' | 'appId'>): Promise<EntraDetails>;
   onChange(cb: (what: DataChange) => void): void;
 }
 
@@ -65,7 +73,7 @@ export interface PaletteHost {
 
 type Entry =
   | { kind: 'resource'; item: SearchItem; hl?: Highlights; section?: string }
-  | { kind: 'command'; cmd: Command; hl?: number[]; section?: string; target?: SearchItem };
+  | { kind: 'command'; cmd: Command; hl?: number[]; section?: string; target?: SearchItem; entra?: EntraObject };
 
 /** A list of results inside the palette, for example log lines. Esc goes back. */
 interface ResultView {
@@ -73,7 +81,17 @@ interface ResultView {
   title: string;
   cmds: Command[];
   savedQuery: string;
+  /** Sections, built again on each update (an Entra view fills in when Graph answers). */
+  groups?: () => Array<[string, Command[]]>;
+  /** The footer label of Enter (default: copy line). */
+  enter?: string;
 }
+
+/** An Entra lookup or search, by its key. */
+type EntraAnswer = { state: 'pending' } | { state: 'done'; objects: EntraObject[]; unread: EntraKind[] } | { state: 'error'; message: string };
+const PORTAL_ORIGIN = 'https://portal.azure.com';
+/** Wait this long after the last key before a Graph name search. */
+const ENTRA_SEARCH_DELAY_MS = 300;
 
 /** Intent verbs that are resource actions (see resourceActions). */
 const VERB_ACTION: Partial<Record<Verb, string>> = { iam: 'iam', activity: 'activity', tags: 'tags', locks: 'locks', open: 'open', 'copy-id': 'copy-id' };
@@ -203,6 +221,12 @@ export class Palette {
   private prevFocus: Element | null = null;
   private pending = 0;
   private totalHits = 0;
+  /** Entra lookups and searches of this page (memory only). */
+  private entraAnswers = new Map<string, EntraAnswer>();
+  private entraFacts = new Map<string, EntraDetails | 'loading' | Error>();
+  private entraTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The Entra object of the current page (an app registration, a group…). */
+  private entraContext?: Pick<EntraObject, 'kind' | 'id' | 'appId'>;
 
   constructor(data: PaletteData, host: PaletteHost) {
     this.data = data;
@@ -238,6 +262,9 @@ export class Palette {
     this.previewHidden = '';
     this.input.value = '';
     this.input.focus();
+    // Entra answers are for this open only (the background keeps them for a few minutes).
+    this.entraAnswers.clear();
+    this.entraFacts.clear();
     this.updateContext();
     this.update();
     this.data.authStatus().then((a) => {
@@ -343,6 +370,7 @@ export class Palette {
   private updateContext(): void {
     this.portalTenant = tenantDomainFromUrl(this.host.currentUrl()) ?? this.portalTenant;
     this.context = undefined;
+    this.entraContext = this.settings.entra ? entraFromUrl(this.host.currentUrl()) : undefined;
     for (const id of resourceIdCandidates(this.host.currentUrl())) {
       const it = this.byId.get(id.toLowerCase());
       if (it) {
@@ -484,8 +512,10 @@ export class Palette {
     else if (key === 'ArrowUp' || (e.ctrlKey && key === 'p')) this.move(-1);
     else if (key === 'PageDown') this.move(8);
     else if (key === 'PageUp') this.move(-8);
-    else if (key === 'Enter') this.run(this.sel, { alt: mod });
-    else if (key === 'Tab' && !e.shiftKey && this.tabCard()) this.openSurface(this.tabCard()!.entry.open());
+    else if (key === 'Enter') {
+      this.flush();
+      this.run(this.sel, { alt: mod });
+    } else if (key === 'Tab' && !e.shiftKey && (this.flush(), this.tabCard())) this.openSurface(this.tabCard()!.entry.open());
     else if (key === 'Tab' && !e.shiftKey) this.enterActions();
     else if (key === 'Tab' && e.shiftKey) this.view ? this.exitView() : this.exitActions();
     else if (key === 'Escape') {
@@ -501,6 +531,14 @@ export class Palette {
     }
   }
 
+  /** Typed text that is not in the list yet: update now, so Enter and Tab act on the row the user sees next. */
+  private flush(): void {
+    if (!this.pending) return;
+    cancelAnimationFrame(this.pending);
+    this.pending = 0;
+    this.update();
+  }
+
   private schedule(): void {
     if (this.pending) return;
     this.pending = requestAnimationFrame(() => {
@@ -512,9 +550,14 @@ export class Palette {
   // -------------------------------------------------------------------------
   // Views
 
+  /** Azure pages: the portal. On the Entra admin center, Azure links go to portal.azure.com. */
+  private azureOrigin(): string {
+    return isEntraHost(this.host.origin) ? PORTAL_ORIGIN : this.host.origin;
+  }
+
   private env(): Env {
     return {
-      origin: this.host.origin,
+      origin: this.azureOrigin(),
       tenantId: this.portalTenant ?? this.meta?.tenantDomain ?? this.meta?.tenantId ?? this.auth?.tenantId ?? '',
       open: (url, ctx) => this.openUrl(url, ctx),
       copy: (text, what) => this.copy(text, what),
@@ -533,10 +576,15 @@ export class Palette {
     const q = this.input.value;
     let entries: Entry[];
     this.totalHits = -1;
-    if (this.view) entries = this.filterCommands([[this.view.title, this.view.cmds]], q);
+    const entraOn = this.settings.entra;
+    const prefix = entraOn ? entraPrefix(q) : undefined;
+    const guid = entraOn ? guidOf(q) : undefined;
+    if (this.view) entries = this.filterCommands(this.view.groups?.() ?? [[this.view.title, this.view.cmds]], q);
     else if (this.actionTarget) entries = this.actionsView(q);
     else if (q.startsWith('>')) entries = this.commandsView(q.slice(1));
     else if (q.trim() === '?') entries = [];
+    else if (prefix) entries = this.entraSearchEntries(prefix.text, prefix.kinds);
+    else if (guid) entries = this.guidEntries(guid);
     else {
       const qa = applyAliases(q, this.aliases);
       const terms = parseQuery(qa);
@@ -817,6 +865,20 @@ export class Palette {
         },
       });
     }
+    if (this.settings.entra && words.length) {
+      out.push({
+        kind: 'command',
+        section,
+        cmd: {
+          id: 'entra-search',
+          title: `Search Entra ID for "${words.join(' ')}"`,
+          subtitle: 'App registrations, enterprise apps, groups and users by name',
+          badge: 'ID',
+          closes: false,
+          run: () => this.setQuery(`entra: ${words.join(' ')}`),
+        },
+      });
+    }
     out.push({
       kind: 'command',
       section,
@@ -1002,6 +1064,256 @@ export class Palette {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Entra ID
+
+  private entraEnv(): EntraEnv {
+    return {
+      entraOrigin: isEntraHost(this.host.origin) ? ENTRA_ORIGIN : this.azureOrigin(),
+      open: (url, ctx) => this.openUrl(url, ctx),
+      copy: (text, what) => this.copy(text, what),
+      show: (o) => this.showEntra(o),
+      roles: (id, name) => this.showRoles(id, name),
+      openResource: (id, ctx) => this.openUrl(resourceUrl(this.azureOrigin(), this.env().tenantId, id), ctx),
+    };
+  }
+
+  /** The kinds of Entra objects that the user's Graph permissions let the palette read. */
+  private graphKinds(): EntraKind[] {
+    const g = this.caps?.graph;
+    if (!g) return [];
+    return (Object.keys(KINDS_OF) as Array<keyof typeof KINDS_OF>).flatMap((p) => (g[p] ? KINDS_OF[p] : []));
+  }
+
+  private info(id: string, title: string, subtitle?: string): Command {
+    return { id, title, subtitle, badge: 'i', closes: false, run: () => {} };
+  }
+
+  /** A lookup or search answer from the cache; starts it the first time. The list updates when it comes. */
+  private entraAnswer(key: string, fn: () => Promise<{ objects: EntraObject[]; unread: EntraKind[] }>): EntraAnswer {
+    let a = this.entraAnswers.get(key);
+    if (a) return a;
+    a = { state: 'pending' };
+    this.entraAnswers.set(key, a);
+    if (this.entraAnswers.size > 100) this.entraAnswers.delete(this.entraAnswers.keys().next().value!);
+    fn()
+      .then(
+        (r) => this.entraAnswers.set(key, { state: 'done', ...r }),
+        (e: Error) => this.entraAnswers.set(key, { state: 'error', message: e.message }),
+      )
+      .finally(() => this.isOpen && !this.view && !this.surface && this.update(true));
+    return a;
+  }
+
+  /** A pasted GUID: Entra objects (with Graph) or portal links (without), role assignments, and resources. */
+  private guidEntries(guid: string): Entry[] {
+    const out: Entry[] = [];
+    const section = 'Entra ID';
+    const env = this.entraEnv();
+    const readable = this.graphKinds();
+    let unread: EntraKind[] = (['app', 'sp', 'user', 'group'] as EntraKind[]).filter((k) => !readable.includes(k));
+    if (readable.length) {
+      const a = this.entraAnswer(`guid:${guid}`, () => this.data.entraLookup(guid));
+      if (a.state === 'pending') out.push({ kind: 'command', section, cmd: this.info('entra-wait', 'Looking up the ID in Entra ID…') });
+      else if (a.state === 'error') out.push({ kind: 'command', section, cmd: this.info('entra-error', `Entra lookup failed: ${a.message}`) });
+      else {
+        for (const o of a.objects) out.push({ kind: 'command', section, cmd: objectCommand(o, env), entra: o });
+        unread = a.unread;
+        if (!a.objects.length && !unread.length) out.push({ kind: 'command', section, cmd: this.info('entra-none', 'No app registration, enterprise app, user or group in this tenant has this ID') });
+      }
+    }
+    if (unread.length) {
+      const links = guidLinkCommands(guid, unread, env);
+      for (const cmd of links) out.push({ kind: 'command', section: readable.length ? 'Entra ID · no permission to read' : 'Entra ID · open in the portal', cmd });
+      if (this.caps?.signedIn) {
+        out.push({
+          kind: 'command',
+          section: readable.length ? 'Entra ID · no permission to read' : 'Entra ID · open in the portal',
+          cmd: { id: 'entra-enable', title: 'Show names and facts here', subtitle: 'Select the Entra permissions in the settings', badge: '+', run: () => this.data.openOptions() },
+        });
+      }
+    }
+    out.push({ kind: 'command', section: 'Azure', cmd: rolesCommand(guid, guid, env) });
+    // A subscription ID, or a name that has the GUID.
+    const terms = parseQuery(guid);
+    const { results } = this.searcher.search(terms, 5);
+    for (const r of results) out.push({ kind: 'resource', item: r.item, hl: highlights(r.item, terms), section: 'Resources' });
+    return out;
+  }
+
+  /** "app: payments": a Graph name search, after the typing stops. */
+  private entraSearchEntries(text: string, kinds?: EntraKind[]): Entry[] {
+    const section = 'Entra ID';
+    const want = kinds ?? (['app', 'sp', 'group', 'user'] as EntraKind[]);
+    const readable = want.filter((k) => this.graphKinds().includes(k));
+    if (!readable.length) {
+      if (!this.caps) return [{ kind: 'command', section, cmd: this.info('entra-wait', 'Checking the Entra permissions…') }];
+      return [
+        {
+          kind: 'command',
+          section,
+          cmd: {
+            id: 'entra-enable',
+            title: `Search ${want.map((k) => KIND_LABEL[k].toLowerCase() + 's').join(', ')} by name`,
+            subtitle: 'Select the Entra permissions in the settings (one time)',
+            badge: '+',
+            run: () => this.data.openOptions(),
+          },
+        },
+      ];
+    }
+    const t = searchText(text);
+    if (t.length < 3) return [{ kind: 'command', section, cmd: this.info('entra-type', 'Type 3 or more letters of the name', `Searches ${readable.map((k) => KIND_LABEL[k].toLowerCase() + 's').join(', ')}`) }];
+    const key = `search:${readable.join(',')}:${t.toLowerCase()}`;
+    const a = this.entraAnswers.get(key);
+    if (!a) {
+      clearTimeout(this.entraTimer);
+      this.entraTimer = setTimeout(() => {
+        this.entraAnswer(key, () => this.data.entraSearch(t, readable).then((objects) => ({ objects, unread: [] })));
+        if (this.isOpen) this.update(true);
+      }, ENTRA_SEARCH_DELAY_MS);
+    }
+    if (!a || a.state === 'pending') return [{ kind: 'command', section, cmd: this.info('entra-wait', `Searching Entra ID for "${t}"…`) }];
+    if (a.state === 'error') return [{ kind: 'command', section, cmd: this.info('entra-error', `Entra search failed: ${a.message}`) }];
+    if (!a.objects.length) return [{ kind: 'command', section, cmd: this.info('entra-none', `Nothing in Entra ID has "${t}" in its name`) }];
+    return a.objects.map((o) => ({ kind: 'command' as const, section: `${KIND_LABEL[o.kind]}s`, cmd: objectCommand(o, this.entraEnv()), entra: o }));
+  }
+
+  /** The Entra object of the current page, in the home view. */
+  private entraContextEntries(c: Pick<EntraObject, 'kind' | 'id' | 'appId'>): Entry[] {
+    const section = 'Current page';
+    const env = this.entraEnv();
+    const guid = c.kind === 'app' ? c.appId! : c.id;
+    let obj: EntraObject = { ...c, name: `${KIND_LABEL[c.kind]} ${guid}` };
+    if (this.graphKinds().includes(c.kind)) {
+      const a = this.entraAnswer(`guid:${guid}`, () => this.data.entraLookup(guid));
+      if (a.state === 'done') obj = a.objects.find((o) => o.kind === c.kind && (c.kind === 'app' ? o.appId === c.appId : o.id === c.id)) ?? obj;
+    }
+    const cmd = objectCommand(obj, env);
+    const out: Entry[] = [{ kind: 'command', section, cmd: { ...cmd, subtitle: `${cmd.subtitle} · Tab for facts and pages` }, entra: obj }];
+    if (c.kind !== 'app') out.push({ kind: 'command', section, cmd: rolesCommand(c.id, obj.name, env) });
+    return out;
+  }
+
+  /** The Tab view of an Entra object: facts, pages, copy, related. */
+  private showEntra(o: EntraObject): void {
+    const savedQuery = this.view?.savedQuery ?? this.input.value;
+    const key = `${o.kind}:${o.id}:${o.appId ?? ''}`;
+    const read = this.graphKinds().includes(o.kind);
+    if (read && !this.entraFacts.has(key)) {
+      this.entraFacts.set(key, 'loading');
+      this.data
+        .entraDetails({ kind: o.kind, id: o.id, appId: o.appId })
+        .then(
+          (d) => this.entraFacts.set(key, d),
+          (e: Error) => this.entraFacts.set(key, e),
+        )
+        .finally(() => this.isOpen && this.update(true));
+    }
+    const env = this.entraEnv();
+    this.viewSeq++;
+    this.view = { label: o.name, title: o.name, cmds: [], savedQuery, enter: 'open or copy', groups: () => objectGroups(o, read ? (this.entraFacts.get(key) ?? 'loading') : null, env) };
+    this.input.value = '';
+    this.update();
+  }
+
+  /** The Azure role assignments of a principal, from Resource Graph. */
+  private async showRoles(principalId: string, name: string): Promise<void> {
+    const savedQuery = this.view?.savedQuery ?? this.input.value;
+    const seq = ++this.viewSeq;
+    const title = 'Azure role assignments';
+    this.view = { label: `Roles: ${name}`, title, cmds: [this.info('roles-wait', 'Reading Resource Graph…')], savedQuery, enter: 'open access control' };
+    this.input.value = '';
+    this.update();
+    let cmds: Command[];
+    try {
+      let rows: Array<Record<string, unknown>>;
+      try {
+        rows = (await this.data.argQuery(roleAssignmentsQuery(principalId), undefined, 500)).rows;
+      } catch {
+        // Some tenants cannot join the role definitions: the IDs only, with the known names.
+        rows = (await this.data.argQuery(roleAssignmentsQuery(principalId, false), undefined, 500)).rows;
+      }
+      const tenant = this.env().tenantId;
+      cmds = rows.map((r, i) => {
+        const scope = String(r.scope ?? '');
+        const role = String(r.roleName || BUILTIN_ROLES[String(r.roleId)] || `Role ${String(r.roleId)}`);
+        return {
+          id: `role:${i}`,
+          title: role,
+          subtitle: `${this.scopeLabel(scope)}${r.principalType ? ` · as ${String(r.principalType)}` : ''}`,
+          badge: 'RB',
+          keywords: scope,
+          opensPage: true,
+          run: (ctx: RunContext) => this.openUrl(iamUrl(this.azureOrigin(), tenant, scope), ctx),
+        };
+      });
+      if (!cmds.length) cmds = [this.info('roles-none', 'No direct Azure role assignments in the subscriptions that you can read', 'Roles from group membership do not show here')];
+    } catch (e) {
+      cmds = [this.info('roles-error', `Resource Graph failed: ${(e as Error).message}`)];
+    }
+    if (seq !== this.viewSeq || !this.view) return;
+    this.view = { ...this.view, cmds };
+    this.update(true);
+  }
+
+  /** "kv-orders · Key vault", "Subscription Production", or the last part of the scope. */
+  private scopeLabel(scope: string): string {
+    const it = this.byId.get(scope.toLowerCase());
+    if (it) return `${it.name} · ${it.typeLabel}`;
+    const sub = /^\/subscriptions\/([^/]+)$/i.exec(scope);
+    if (sub) return `Subscription ${this.meta?.subscriptions[sub[1]!.toLowerCase()] ?? this.meta?.subscriptions[sub[1]!] ?? sub[1]}`;
+    if (scope === '/' || /managementGroups/i.test(scope)) return scope === '/' ? 'Root (all of the tenant)' : `Management group ${scope.split('/').pop()}`;
+    return scope.split('/').slice(-1)[0] || scope;
+  }
+
+  /** Resource Tab action: the managed identities of the resource. */
+  private identityCommand(t: SearchItem): Command {
+    return {
+      id: 'identity',
+      title: 'Managed identity',
+      subtitle: 'Its Entra service principal and Azure role assignments',
+      badge: 'MI',
+      keywords: 'identity msi principal service principal entra roles',
+      closes: false,
+      run: () => this.showIdentity(t),
+    };
+  }
+
+  private async showIdentity(t: SearchItem): Promise<void> {
+    const savedQuery = this.savedQuery;
+    this.actionTarget = null;
+    const seq = ++this.viewSeq;
+    this.view = { label: `Identity: ${t.name}`, title: 'Managed identity', cmds: [this.info('mi-wait', 'Reading Resource Graph…')], savedQuery, enter: 'look up' };
+    this.input.value = '';
+    this.update();
+    let cmds: Command[] = [];
+    try {
+      const q = `resources\n| where id =~ '${t.id.replace(/'/g, '')}'\n| project identity, principalId = tostring(properties.principalId), clientId = tostring(properties.clientId)`;
+      const r = (await this.data.argQuery(q, [t.sub], 1)).rows[0] ?? {};
+      const identity = (r.identity ?? {}) as { principalId?: string; userAssignedIdentities?: Record<string, { principalId?: string; clientId?: string }> };
+      const row = (title: string, principalId: string, clientId?: string): Command => ({
+        id: `mi:${principalId}`,
+        title,
+        subtitle: `Principal ${principalId}${clientId ? ` · client ${clientId}` : ''} · Enter to look it up`,
+        badge: 'MI',
+        closes: false,
+        run: () => this.setQuery(principalId),
+      });
+      if (r.principalId) cmds.push(row('This user-assigned identity', String(r.principalId), String(r.clientId || '') || undefined));
+      if (identity.principalId) cmds.push(row('System-assigned identity', identity.principalId));
+      for (const [id, v] of Object.entries(identity.userAssignedIdentities ?? {})) {
+        if (v.principalId) cmds.push(row(`User-assigned: ${id.split('/').pop()}`, v.principalId, v.clientId));
+      }
+      if (!cmds.length) cmds = [this.info('mi-none', 'This resource has no managed identity')];
+    } catch (e) {
+      cmds = [this.info('mi-error', `Resource Graph failed: ${(e as Error).message}`)];
+    }
+    if (seq !== this.viewSeq || !this.view) return;
+    this.view = { ...this.view, cmds };
+    this.update(true);
+  }
+
   private setupEntries(): Entry[] {
     const out: Entry[] = [];
     const section = 'Get started';
@@ -1017,6 +1329,7 @@ export class Palette {
 
   private homeView(): Entry[] {
     const out = this.setupEntries();
+    if (this.entraContext) out.push(...this.entraContextEntries(this.entraContext));
     if (this.context) {
       const section = 'Current page';
       out.push({ kind: 'resource', item: this.context, section });
@@ -1152,6 +1465,7 @@ export class Palette {
     const t = this.actionTarget!;
     const cmds = resourceActions(this.env(), t);
     if (hasLogs(t)) cmds.splice(4, 0, this.logCommand(t, true), this.logCommand(t, false));
+    if (this.settings.entra && !t.type.startsWith('microsoft.resources/')) cmds.push(this.identityCommand(t));
     return this.filterCommands([[`Actions: ${t.name}`, cmds, t]], q);
   }
 
@@ -1286,6 +1600,12 @@ export class Palette {
     row('l:westeurope', 'Filter on location (also loc:)');
     row("'exact  ^start  end$", 'Exact substring, starts with, ends with');
     row('!test  !t:disk', 'Exclude matches');
+    if (this.settings.entra) {
+      section('Entra ID');
+      row('<GUID>', 'Paste an app (client) ID or an object ID: app registrations, enterprise apps, users, groups');
+      row('app: payments', 'App registrations and enterprise apps by name. Also sp:, user:, and entra: for all kinds');
+      row('Tab', 'On an Entra row: facts (secret end dates, owners), pages, copy IDs, Azure role assignments');
+    }
     section('Say what you want');
     row('logs payments api', 'Log lines of the resource (results here if Log Analytics access is on)');
     row('errors orders prod 24h', 'Top errors. Times: 30m, 1h, 24h, 7d, today');
@@ -1307,7 +1627,7 @@ export class Palette {
       : this.preview && !this.inList
       ? [hint('↵', 'open card'), hint('↓', 'results'), hint('esc', 'hide card')]
       : this.view
-      ? [hint('↵', 'copy line'), hint('esc', 'back')]
+      ? [hint('↵', this.view.enter ?? 'copy line'), hint('esc', 'back')]
       : this.actionTarget
       ? [hint('↵', 'run'), hint('esc', 'back')]
       : [hint('↵', 'open'), hint(`${MOD}+↵`, this.settings.openIn === 'current' ? 'new tab' : 'this tab'), hint('tab', this.tabCard() ? (CARD_NAME[this.tabCard()!.provider.id] ?? 'card') : 'actions')];
@@ -1362,7 +1682,7 @@ export class Palette {
     if (!e) return;
     if (e.kind === 'resource') {
       this.data.touchRecent(e.item.id).catch(() => {});
-      this.openUrl(resourceUrl(this.host.origin, this.env().tenantId, e.item.id), ctx);
+      this.openUrl(resourceUrl(this.azureOrigin(), this.env().tenantId, e.item.id), ctx);
       return;
     }
     const target = e.target ?? this.actionTarget;
@@ -1381,6 +1701,10 @@ export class Palette {
 
   private enterActions(): void {
     const e = this.entries[this.sel];
+    if (e?.kind === 'command' && e.entra && !this.actionTarget) {
+      this.showEntra(e.entra);
+      return;
+    }
     const target = e?.kind === 'resource' ? e.item : e?.kind === 'command' ? e.target : undefined;
     if (!target || this.actionTarget || this.view) return;
     this.savedQuery = this.input.value;

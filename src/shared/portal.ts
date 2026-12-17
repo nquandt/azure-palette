@@ -2,11 +2,12 @@
 
 export const DEFAULT_PORTAL_ORIGIN = 'https://portal.azure.com';
 
+/** The Azure portal, or the Microsoft Entra admin center (the same blades). */
 export function isPortalUrl(url: string | undefined): boolean {
   if (!url) return false;
   try {
     const u = new URL(url);
-    return u.protocol === 'https:' && (u.hostname === 'portal.azure.com' || u.hostname.endsWith('.portal.azure.com'));
+    return u.protocol === 'https:' && (u.hostname === 'portal.azure.com' || u.hostname.endsWith('.portal.azure.com') || u.hostname === 'entra.microsoft.com');
   } catch {
     return false;
   }

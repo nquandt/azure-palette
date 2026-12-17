@@ -262,3 +262,46 @@ progress#ai-progress {
 #ask-feature .grid {
   margin-top: 4px;
 }
+
+/* Section 2: the permissions to ask for at sign-in. */
+.perms {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+label.check.perm {
+  align-items: flex-start;
+  margin-top: 10px;
+}
+label.check.perm input {
+  margin-top: 3px;
+}
+label.check.perm span {
+  flex: 1;
+}
+label.check.perm code {
+  font-size: 12px;
+}
+.tag {
+  flex: none;
+  font-style: normal;
+  font-size: 12px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.tag:empty {
+  display: none;
+}
+.tag.on {
+  border-color: #107c10;
+  color: #107c10;
+}
+.tag.admin {
+  border-color: #c19c00;
+  color: #8a6d00;
+}
+.perms .notice {
+  margin: 12px 0 0;
+}

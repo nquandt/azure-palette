@@ -43,6 +43,7 @@
   ],
   "optional_host_permissions": [
     "https://api.loganalytics.azure.com/*",
+    "https://graph.microsoft.com/*",
     "https://*/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
@@ -60,7 +61,8 @@
     {
       "matches": [
         "https://portal.azure.com/*",
-        "https://*.portal.azure.com/*"
+        "https://*.portal.azure.com/*",
+        "https://entra.microsoft.com/*"
       ],
       "js": [
         "history.js"
@@ -72,7 +74,8 @@
     {
       "matches": [
         "https://portal.azure.com/*",
-        "https://*.portal.azure.com/*"
+        "https://*.portal.azure.com/*",
+        "https://entra.microsoft.com/*"
       ],
       "js": [
         "content.js"
@@ -84,6 +87,7 @@
       "matches": [
         "https://portal.azure.com/*",
         "https://*.portal.azure.com/*",
+        "https://entra.microsoft.com/*",
         "https://*.portal.azure.net/*",
         "https://*.ext.azure.com/*",
         "https://sandboxes.azure.com/*"

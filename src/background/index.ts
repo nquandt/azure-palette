@@ -8,6 +8,7 @@ import { argQuery, armRequest } from './arm.ts';
 import { askChat } from './ask.ts';
 import { AuthError, authStatus, consentLogs, signIn, signOut } from './auth.ts';
 import { clearCapabilities, getCapabilities, logScope, queryLogs } from './caps.ts';
+import { clearGraphMemo, entraDetails, lookupGuid, searchEntra } from './graph.ts';
 import { closeModel, localClassify } from './model.ts';
 import { trustedSender } from './senders.ts';
 import { startSync } from './sync.ts';
@@ -80,7 +81,9 @@ async function handle(msg: BgMessage, sender: chrome.runtime.MessageSender): Pro
     case 'auth/status':
       return authStatus();
     case 'auth/signIn': {
-      const status = await signIn();
+      const status = await signIn(msg.perms);
+      await clearCapabilities();
+      clearGraphMemo();
       startSync().catch((e) => console.warn('[azure-palette] sync failed:', e));
       return status;
     }
@@ -135,6 +138,12 @@ async function handle(msg: BgMessage, sender: chrome.runtime.MessageSender): Pro
       return argQuery(msg.query, msg.subscriptions, msg.top);
     case 'ask/chat':
       return askChat(msg.request);
+    case 'entra/lookup':
+      return lookupGuid(msg.guid);
+    case 'entra/search':
+      return searchEntra(msg.q, msg.kinds);
+    case 'entra/details':
+      return entraDetails({ kind: msg.kind, id: msg.id, appId: msg.appId });
   }
 }
 
