@@ -45,6 +45,14 @@ export interface Parsed {
   offer: boolean;
   /** A clear query: the row goes above the resources. */
   first: boolean;
+  /** The words of the text, as typed. */
+  words: string[];
+  /** The place of each word in the text: [start, end) in characters. */
+  offsets: Array<[number, number]>;
+  /** The words (start, end) that made each filter. A filter that the grammar added by itself has none. */
+  spans: Map<Filter, [number, number]>;
+  /** The words that made the count ("count", "by location"). */
+  countSpans: Array<[number, number]>;
 }
 
 // ---------------------------------------------------------------------------
@@ -177,9 +185,9 @@ const COUNT_BY: Record<string, CountBy> = {
 // ---------------------------------------------------------------------------
 // Parse
 
-/** The words of a text, in their original case (tag keys and names keep it). */
-function tokenize(text: string): string[] {
-  return text.replace(/[,;?]+/g, ' ').split(/\s+/).filter(Boolean);
+/** The words of a text with their places: commas, semicolons and question marks split words too. */
+function words(text: string): Array<[string, number, number]> {
+  return [...text.matchAll(/[^\s,;?]+/g)].map((m) => [m[0], m.index, m.index + m[0].length]);
 }
 
 /** The singular form of a word, for the type lookup. */
@@ -231,7 +239,8 @@ function tagKey(w: string | undefined): string | undefined {
  * Unknown words become "name contains" filters.
  */
 export function parse(text: string): Parsed | undefined {
-  const raw = tokenize(text);
+  const found = words(text);
+  const raw = found.map((w) => w[0]);
   const t = raw.map((w) => w.toLowerCase());
   if (!t.length) return undefined;
   // A tag key or a name, in the case the user typed it.
@@ -246,7 +255,19 @@ export function parse(text: string): Parsed | undefined {
     trigger = true;
     clear = t[0] === 'query';
   }
+  const spans = new Map<Filter, [number, number]>();
+  const countSpans: Array<[number, number]> = [];
+  let fresh: Filter[] = [];
+  let countWas: CountBy | undefined;
+  // After each step: the words from s to i made the filters (and the count) that the step added.
+  const mark = (s: number, i: number) => {
+    for (const f of fresh) spans.set(f, [s, i]);
+    fresh = [];
+    if (count !== countWas) countSpans.push([s, i]);
+    countWas = count;
+  };
   const add = (f: Filter) => {
+    fresh.push(f);
     // One filter of a kind that can only have one value: the last one wins.
     if (f.k === 'type' || f.k === 'env' || f.k === 'loc' || f.k === 'rg') {
       const i = filters.findIndex((x) => x.k === f.k);
@@ -255,7 +276,8 @@ export function parse(text: string): Parsed | undefined {
     filters.push(f);
   };
 
-  for (let i = 0; i < t.length; ) {
+  // The update step runs after each continue too, so each step is marked.
+  for (let i = 0, s = 0; i < t.length; mark(s, i), s = i) {
     const w = t[i]!;
     const next = t[i + 1];
 
@@ -394,6 +416,20 @@ export function parse(text: string): Parsed | undefined {
       continue;
     }
 
+    // "location eastus" (any region name), and an ARM type ("microsoft.compute/virtualmachines").
+    if ((w === 'location' || w === 'region') && next && /^[a-z0-9]+$/.test(next)) {
+      add({ k: 'loc', loc: next });
+      trigger = true;
+      i += 2;
+      continue;
+    }
+    if (ARM_TYPE.test(w)) {
+      add({ k: 'type', def: armType(w) });
+      hasType = true;
+      i++;
+      continue;
+    }
+
     const kv = keyValue(R(i));
     if (kv && !w.includes('/')) {
       // "env=prod", and the palette syntax "tag:owner" / "tag:owner=x".
@@ -436,7 +472,47 @@ export function parse(text: string): Parsed | undefined {
   if (filters.some((f) => f.k === 'power') && !filters.some((f) => f.k === 'type')) add({ k: 'type', def: VM });
   if (!filters.length && count === undefined) return undefined;
   const plan: Plan = count === undefined ? { filters } : { filters, count };
-  return { plan, offer: (hasType && trigger) || (lead && (hasType || filters.length > 0)), first: clear };
+  return { plan, offer: (hasType && trigger) || (lead && (hasType || filters.length > 0)), first: clear, words: raw, offsets: found.map((w) => [w[1], w[2]]), spans, countSpans };
+}
+
+const ARM_TYPE = /^[a-z0-9]+\.[a-z0-9.]+\/[a-z0-9/.-]+$/;
+
+/** A type filter for a lower-case ARM type, with a label from its last part. */
+function armType(type: string): TypeDef {
+  const last = type.split('/').at(-1)!;
+  const label = last.charAt(0).toUpperCase() + last.slice(1);
+  return { label, plural: type, types: [type] };
+}
+
+/** A place in the text that made a filter (or the count): [start, end) in characters. */
+export interface Mark {
+  start: number;
+  end: number;
+  /** The filter kind, or 'count'. */
+  kind: Filter['k'] | 'count';
+}
+
+/** The places in the text that the parser understood, for the underlines in the input. */
+export function marksOf(p: Parsed): Mark[] {
+  const at = ([s, e]: [number, number]) => ({ start: p.offsets[s]![0], end: p.offsets[e - 1]![1] });
+  const out: Mark[] = [];
+  for (const [f, span] of p.spans) if (span[1] > span[0] && p.plan.filters.includes(f)) out.push({ ...at(span), kind: f.k });
+  for (const span of p.countSpans) if (span[1] > span[0]) out.push({ ...at(span), kind: 'count' });
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/** The text without the words of some filters, or of the count ('count'). */
+export function textWithout(p: Parsed, what: Array<Filter | 'count'>): string {
+  const cut = what.flatMap((w) => (w === 'count' ? p.countSpans : p.spans.has(w) ? [p.spans.get(w)!] : []));
+  return p.words.filter((_, i) => !cut.some(([s, e]) => i >= s && i < e)).join(' ');
+}
+
+/** Words that the parser reads back as this filter (for a filter added by a click). */
+export function filterText(f: Filter): string | undefined {
+  if (f.k === 'loc') return `location ${f.loc}`;
+  if (f.k === 'rg') return `in group ${f.rg}`;
+  if (f.k === 'type' && f.def.types.length === 1) return f.def.types[0];
+  return undefined;
 }
 
 /** Text for the input: the plan for the query, if the palette should offer it. */

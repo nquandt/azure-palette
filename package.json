@@ -16,6 +16,7 @@
     "build:firefox": "node build.mjs --firefox",
     "build:all": "node build.mjs --all",
     "package": "node scripts/package.mjs",
+    "package:firefox": "node scripts/package.mjs firefox",
     "version": "node scripts/sync-version.mjs && git add src/manifest.json src/shared/version.ts",
     "lint:firefox": "web-ext lint -s dist-firefox",
     "start:firefox": "web-ext run -s dist-firefox --start-url https://portal.azure.com",

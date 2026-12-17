@@ -28,6 +28,15 @@ jobs:
           path: release/chrome/
           if-no-files-found: error
           retention-days: 30
+      # The Firefox Add-ons upload. AMO also asks for the source code: use the GitHub source zip of
+      # this commit (https://github.com/<repo>/archive/<sha>.zip); the README has the build steps.
+      - run: npm run package:firefox
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: azure-palette-firefox-${{ github.sha }}
+          path: release/firefox/
+          if-no-files-found: error
+          retention-days: 30
   # The phrase check. A change to VERB_EXAMPLES, MIN_SCORE or the fixtures must keep
   # every fixture sentence free of wrong actions, and must not lower the right count.
   intents:

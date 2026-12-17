@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chipText, kqlString, mergePlan, parse, planFor, planOfQuery, summary, toKql, withPlanTag, type Filter } from '../src/palette/surfaces/query/grammar.ts';
+import { chipText, filterText, kqlString, marksOf, mergePlan, parse, planFor, planOfQuery, summary, textWithout, toKql, withPlanTag, type Filter } from '../src/palette/surfaces/query/grammar.ts';
 
 const chips = (q: string) => planFor(q)?.plan.filters.map(chipText);
 
@@ -127,4 +127,27 @@ test('the plan tag round-trips', () => {
   assert.deepEqual(planOfQuery(withPlanTag(p, toKql(p))), p);
   assert.equal(planOfQuery('resources | limit 1'), undefined);
   assert.equal(parse(''), undefined);
+});
+
+test('marks: the places in the text that made each filter', () => {
+  const text = 'count vms by location, in westeurope';
+  const p = parse(text)!;
+  const got = marksOf(p).map((m) => [text.slice(m.start, m.end), m.kind]);
+  assert.deepEqual(got, [['count', 'count'], ['vms', 'type'], ['by location', 'count'], ['in westeurope', 'loc']]);
+});
+
+test('textWithout removes only the words of one filter', () => {
+  const p = parse('vms without owner tag in westeurope')!;
+  const loc = p.plan.filters.find((f) => f.k === 'loc')!;
+  assert.equal(textWithout(p, [loc]), 'vms without owner tag');
+  assert.equal(textWithout(parse('count vms by location')!, ['count']), 'vms');
+});
+
+test('filterText reads back as the same filter', () => {
+  for (const f of [{ k: 'loc', loc: 'eastus' }, { k: 'rg', rg: 'my-orders' }, { k: 'type', def: { label: 'x', plural: 'x', types: ['microsoft.web/sites'] } }] as Filter[]) {
+    const back = parse(filterText(f)!)!.plan.filters[0]!;
+    assert.equal(back.k, f.k);
+    if (f.k === 'type' && back.k === 'type') assert.deepEqual(back.def.types, f.def.types);
+    else assert.deepEqual(back, f);
+  }
 });

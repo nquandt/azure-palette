@@ -17,7 +17,7 @@ import { type Candidate, candidates, pickPreview } from './surfaces/route.ts';
 import { confidence, reaches } from './assume.ts';
 import { actSurface } from './surfaces/act.ts';
 import { type ActVerb, findAction } from './surfaces/act/catalog.ts';
-import type { Surface, SurfaceContext } from './surfaces/types.ts';
+import type { InputMark, Surface, SurfaceContext } from './surfaces/types.ts';
 import { logsSurface } from './surfaces/logs.ts';
 import { BUILTIN_ROLES, accessQuery, isGuid as isGuidish, type EntraDetails, type EntraKind, type EntraObject, ENTRA_ORIGIN, KINDS_OF, KIND_BADGE, KIND_LABEL, entraFromUrl, entraPrefix, guidOf, isEntraHost, roleAssignmentsQuery, searchText } from '../shared/entra.ts';
 import { type EntraEnv, guidLinkCommands, objectCommand, objectGroups, rolesCommand } from './entra.ts';
@@ -175,6 +175,8 @@ export class Palette {
   private input!: HTMLInputElement;
   private list!: HTMLElement;
   private scope!: HTMLElement;
+  private marks!: HTMLElement;
+  private marksText!: HTMLElement;
   private hints!: HTMLElement;
   private status!: HTMLElement;
   private progress!: HTMLElement;
@@ -408,6 +410,11 @@ export class Palette {
       'aria-expanded': 'true',
       'aria-controls': 'ap-list',
     }) as HTMLInputElement;
+    // The underlines of a surface sit behind the input, with the same text in a clear color.
+    this.marksText = h('span', { class: 'ap-marks-text' });
+    this.marks = h('div', { class: 'ap-marks', 'aria-hidden': 'true' }, this.marksText);
+    this.input.addEventListener('scroll', () => this.syncMarks());
+    this.input.addEventListener('keyup', () => this.syncMarks());
     this.progress = h('div', { class: 'ap-progress', style: 'width:0' });
     this.list = h('div', { class: 'ap-list', id: 'ap-list', role: 'listbox' });
     this.previewEl = h('div', { class: 'ap-preview', hidden: '' });
@@ -419,7 +426,7 @@ export class Palette {
       h(
         'div',
         { class: 'ap-panel', role: 'dialog', 'aria-label': 'Palette for Azure' },
-        h('div', { class: 'ap-head' }, searchIcon(), this.scope, this.input, h('span', { class: 'ap-kbd' }, 'esc')),
+        h('div', { class: 'ap-head' }, searchIcon(), this.scope, h('div', { class: 'ap-field-wrap' }, this.marks, this.input), h('span', { class: 'ap-kbd' }, 'esc')),
         this.progress,
         this.previewEl,
         this.list,
@@ -434,8 +441,10 @@ export class Palette {
     }
     this.input.addEventListener('keydown', (e) => this.onKey(e));
     this.input.addEventListener('input', () => {
-      if (this.surface) this.surface.onInput?.(this.input.value, this.surfaceCtx());
-      else {
+      if (this.surface) {
+        this.surface.onInput?.(this.input.value, this.surfaceCtx());
+        this.renderMarks();
+      } else {
         this.inList = false;
         this.schedule();
       }
@@ -813,6 +822,7 @@ export class Palette {
     this.scope.hidden = !s.label;
     this.scope.textContent = s.label;
     this.input.placeholder = s.placeholder ?? 'Esc to go back';
+    this.renderMarks();
     let body: HTMLElement;
     try {
       body = s.render(this.surfaceCtx());
@@ -841,9 +851,38 @@ export class Palette {
     this.surface = null;
   }
 
+  /** Draws the underlines of the open surface under the input text (none without a surface). */
+  private renderMarks(): void {
+    const text = this.input.value;
+    let marks: InputMark[] = [];
+    try {
+      marks = this.surface?.marks?.(text) ?? [];
+    } catch {
+      marks = [];
+    }
+    const parts: Array<Node | string> = [];
+    let at = 0;
+    for (const m of marks) {
+      if (m.start < at || m.end <= m.start) continue;
+      if (m.start > at) parts.push(text.slice(at, m.start));
+      const span = h('span', { class: m.dashed ? 'ap-mark ap-mark-guess' : 'ap-mark' }, text.slice(m.start, m.end));
+      span.style.textDecorationColor = m.color;
+      parts.push(span);
+      at = m.end;
+    }
+    if (at < text.length) parts.push(text.slice(at));
+    this.marksText.replaceChildren(...parts);
+    this.syncMarks();
+  }
+
+  private syncMarks(): void {
+    this.marksText.style.transform = `translateX(${-this.input.scrollLeft}px)`;
+  }
+
   private closeSurface(): void {
     if (!this.surface) return;
     this.disposeSurface();
+    this.marksText.replaceChildren();
     this.input.value = this.surfaceQuery;
     this.input.focus();
     this.update();

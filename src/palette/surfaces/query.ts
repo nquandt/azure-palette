@@ -2,13 +2,18 @@
  * The Query surface: "vms without owner tag in prod" becomes a Resource Graph
  * query with filter chips, the KQL and a table of the results. The grammar is
  * in ./query/grammar.ts.
+ *
+ * The text stays in the palette input: the user edits it, and the card reads it
+ * again after a short pause. The words that the card understood get a colored
+ * underline in the input; a legend under it says what each color means, and its
+ * x removes those words from the text.
  */
 import type { ArgResult } from '../../shared/types.ts';
 import { resourceUrl } from '../../shared/portal.ts';
 import { typeLabel } from '../../shared/resourceTypes.ts';
 import { h } from '../dom.ts';
-import { type CountBy, type Filter, type Plan, chipHelp, chipText, countChipText, mergePlan, planFor, summary, toKql, withPlanTag } from './query/grammar.ts';
-import type { Surface, SurfaceContext, SurfaceProvider } from './types.ts';
+import { type CountBy, type Filter, type Mark, type Parsed, type Plan, chipHelp, chipText, countChipText, filterText, marksOf, parse, planFor, summary, textWithout, toKql, withPlanTag } from './query/grammar.ts';
+import type { InputMark, Surface, SurfaceContext, SurfaceProvider } from './types.ts';
 
 const TOP = 100;
 const TAG_API = '2021-04-01';
@@ -24,7 +29,7 @@ export const queryProvider: SurfaceProvider = {
       subtitle: 'Runs a Resource Graph query with your token and shows the results here',
       badge: 'RG',
       first: p.first,
-      open: () => querySurface(p.plan),
+      open: () => querySurface(p, q),
     }];
   },
 };
@@ -33,11 +38,40 @@ type Row = Record<string, unknown>;
 /** Tag-all state: the confirm step, then one result per resource ('run', 'ok' or an error). */
 type Tagging = { step: 'confirm' | 'run' | 'done'; key: string; value: string; results: Map<string, string> };
 
+/** The underline color of each filter kind (the same in the legend). Mid tones: they read on dark and light themes. */
+const MARK_COLOR: Record<Mark['kind'], string> = {
+  type: '#a371f7',
+  env: '#d29922',
+  tagMissing: '#db61a2',
+  noTags: '#db61a2',
+  tagSet: '#db61a2',
+  tagEq: '#db61a2',
+  loc: '#3fb950',
+  rg: '#1f9fb0',
+  name: '#8b949e',
+  unattached: '#f0883e',
+  power: '#f0883e',
+  count: '#4c8eda',
+};
+
+/** The underlines for a text. A name filter is a guess (any unknown word), so its line is dashed. */
+export function inputMarks(text: string): InputMark[] {
+  const p = parse(text);
+  return p ? marksOf(p).map((m) => ({ start: m.start, end: m.end, color: MARK_COLOR[m.kind], dashed: m.kind === 'name' })) : [];
+}
+
+/** The pause after a key before the card reads the text again. */
+const REPARSE_MS = 350;
+
 const COUNT_HEAD: Record<CountBy, string> = { '': '', location: 'Location', resourceGroup: 'Resource group', subscriptionId: 'Subscription', type: 'Type' };
 
-/** The surface for a plan. Each change of the filters runs the query again. */
-export function querySurface(start: Plan): Surface {
-  let plan = start;
+/** The surface for a parsed text. Each change of the filters runs the query again. */
+export function querySurface(start: Parsed, text: string): Surface {
+  let parsed = start;
+  let plan: Plan = start.plan;
+  /** The text has no filter: the card keeps the last query. */
+  let noFilter = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let result: ArgResult | undefined;
   let error = '';
   let ms = 0;
@@ -73,17 +107,31 @@ export function querySurface(start: Plan): Surface {
     ctx.refresh();
   }
 
-  function setPlan(p: Plan, ctx: SurfaceContext): void {
-    plan = p;
-    void run(ctx);
+  /** Reads the text again. The query runs only if the KQL changed. */
+  function reparse(value: string, ctx: SurfaceContext): void {
+    clearTimeout(timer);
+    timer = undefined;
+    const p = parse(value);
+    if (!p) {
+      if (!noFilter) {
+        noFilter = true;
+        ctx.refresh();
+      }
+      return;
+    }
+    const before = kql();
+    noFilter = false;
+    parsed = p;
+    plan = p.plan;
+    if (kql() !== before) void run(ctx);
+    else ctx.refresh();
   }
 
-  function removeFilter(i: number, ctx: SurfaceContext): void {
-    setPlan({ ...plan, filters: plan.filters.filter((_, j) => j !== i) }, ctx);
-  }
-
-  function removeCount(ctx: SurfaceContext): void {
-    setPlan({ filters: plan.filters }, ctx);
+  /** Puts new text in the input and reads it at once. */
+  function setText(value: string, ctx: SurfaceContext): void {
+    const v = value.replace(/\s+/g, ' ').trim();
+    ctx.setInput(v);
+    reparse(v, ctx);
   }
 
   /** Enter on a row: open the resource, or (counts) show the resources of the group. */
@@ -95,8 +143,10 @@ export function querySurface(start: Plan): Surface {
       if (id) ctx.env.open(resourceUrl(ctx.env.origin, ctx.env.tenantId, id), { alt });
       return;
     }
+    // A group row: the words of the count and of a filter of the same kind go, the group comes in.
     const f = drill(plan.count, String(r[plan.count] ?? ''));
-    if (f) setPlan({ filters: [...plan.filters.filter((x) => x.k !== f.k), f] }, ctx);
+    const add = f && filterText(f);
+    if (add) setText(`${textWithout(parsed, ['count', ...plan.filters.filter((x) => x.k === f.k)])} ${add}`, ctx);
   }
 
   async function tagAll(ctx: SurfaceContext): Promise<void> {
@@ -144,24 +194,25 @@ export function querySurface(start: Plan): Surface {
   }
 
   function renderChips(ctx: SurfaceContext): HTMLElement {
-    const chip = (text: string, help: string, remove: () => void) => {
-      const x = h('button', { class: 'ap-q-x', type: 'button', title: 'Remove this filter', 'aria-label': `Remove ${text}` }, '×');
+    // The legend of the underlines. A filter without words (the grammar added it) has no x: the text would add it again.
+    const chip = (text: string, help: string, kind: Mark['kind'], remove?: () => void) => {
+      const line = h('span', { class: kind === 'name' ? 'ap-q-swatch ap-q-guess' : 'ap-q-swatch' });
+      line.style.borderColor = MARK_COLOR[kind];
+      if (!remove) return h('span', { class: 'ap-q-key ap-q-fixed', title: `${help} (added for you)` }, line, text);
+      const x = h('button', { class: 'ap-q-x', type: 'button', title: 'Remove these words from the text', 'aria-label': `Remove ${text}` }, '×');
       x.addEventListener('click', () => {
         const input = paletteInput(x);
         remove();
         input?.focus();
       });
-      return h('span', { class: 'ap-chip ap-q-chip', title: help }, text, x);
+      return h('span', { class: 'ap-q-key', title: help }, line, text, x);
     };
-    const add = h('button', { class: 'ap-chip ap-q-add', type: 'button', title: 'Type a filter in the box above, then Enter' }, '+ filter');
-    add.addEventListener('click', () => paletteInput(add)?.focus());
     return h('div', null,
-      h('div', { class: 'ap-label' }, 'Filters'),
       h('div', { class: 'ap-q-chips' },
-        ...plan.filters.map((f, i) => chip(chipText(f), chipHelp(f), () => removeFilter(i, ctx))),
-        plan.count !== undefined ? chip(countChipText(plan.count), 'Counts instead of a list. Remove it to see the resources.', () => removeCount(ctx)) : null,
-        add,
+        ...plan.filters.map((f) => chip(chipText(f), chipHelp(f), f.k, parsed.spans.has(f) ? () => setText(textWithout(parsed, [f]), ctx) : undefined)),
+        plan.count !== undefined ? chip(countChipText(plan.count), 'Counts instead of a list. Remove it to see the resources.', 'count', () => setText(textWithout(parsed, ['count']), ctx)) : null,
       ),
+      noFilter ? h('div', { class: 'ap-q-note ap-muted' }, 'No filter in the text. The card shows the last query.') : null,
     );
   }
 
@@ -183,7 +234,7 @@ export function querySurface(start: Plan): Surface {
   function renderTable(ctx: SurfaceContext): HTMLElement | null {
     if (!result || loading) return null;
     const list = rows();
-    if (!list.length) return h('div', { class: 'ap-q-empty ap-muted' }, 'No resources match. Remove a filter (× or Backspace) to see more.');
+    if (!list.length) return h('div', { class: 'ap-q-empty ap-muted' }, 'No resources match. Remove a filter (× or edit the text) to see more.');
     const status = tagging && tagging.step !== 'confirm' ? tagging.results : undefined;
     let head: string[];
     let cells: (r: Row) => Array<Node | string>;
@@ -304,9 +355,15 @@ export function querySurface(start: Plan): Surface {
   return {
     label: 'Resource Graph',
     kind: 'Query · Resource Graph',
-    placeholder: 'Add a filter: in westeurope, named orders, tag env=prod…',
-    hints: [['↑↓', 'select'], ['↵', 'open'], ['⌫', 'remove filter'], ['esc', 'back']],
+    input: text,
+    placeholder: 'Type a query: vms in westeurope without owner tag…',
+    hints: [['↑↓', 'select'], ['↵', 'open'], ['esc', 'back']],
     render,
+    marks: inputMarks,
+    onInput(value, ctx) {
+      clearTimeout(timer);
+      timer = setTimeout(() => reparse(value, ctx), REPARSE_MS);
+    },
     onKey(e, ctx) {
       const input = e.target as HTMLInputElement;
       const n = rows().length;
@@ -318,28 +375,15 @@ export function querySurface(start: Plan): Surface {
         return true;
       }
       if (e.key === 'Enter') {
-        const text = input.value.trim();
-        if (text) {
-          // "+ filter": the text in the input adds filters.
-          const next = mergePlan(plan, text);
-          if (next === plan) ctx.toast(`No filter in "${text}"`);
-          else {
-            input.value = '';
-            setPlan(next, ctx);
-          }
-        } else openRow(sel, e.ctrlKey || e.metaKey, ctx);
-        return true;
-      }
-      if (e.key === 'Backspace' && input.value === '') {
-        // The last chip goes first; with no chips left, Backspace goes back.
-        if (plan.count !== undefined) removeCount(ctx);
-        else if (plan.filters.length) removeFilter(plan.filters.length - 1, ctx);
-        else return false;
+        // Text not read yet: read it first, then Enter opens the rows of the new query.
+        if (timer) reparse(input.value, ctx);
+        else openRow(sel, e.ctrlKey || e.metaKey, ctx);
         return true;
       }
       return false;
     },
     dispose() {
+      clearTimeout(timer);
       runId++;
       tagging = undefined;
     },
@@ -385,15 +429,15 @@ function paletteInput(from: Element): HTMLInputElement | null {
 
 export const queryCss = `
 .ap-q { display: flex; flex-direction: column; gap: 12px; }
-.ap-q-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.ap-q-chip { background: var(--ap-hover); padding-right: 3px; }
+.ap-q-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; color: var(--ap-muted); }
+.ap-q-key { display: inline-flex; align-items: center; gap: 6px; }
+.ap-q-swatch { display: inline-block; width: 14px; border-top: 2px solid; }
+.ap-q-guess { border-top-style: dashed; }
 .ap-q-x {
   font: inherit; font-size: 13px; line-height: 1; border: 0; background: transparent; color: var(--ap-muted);
   cursor: pointer; padding: 0 4px; border-radius: 8px;
 }
 .ap-q-x:hover, .ap-q-x:focus-visible { color: var(--ap-fg); background: var(--ap-selected); outline: none; }
-.ap-q-add { background: transparent; color: var(--ap-muted); border-style: dashed; font: inherit; font-size: 12px; cursor: pointer; }
-.ap-q-add:hover, .ap-q-add:focus-visible { color: var(--ap-fg); border-color: var(--ap-accent); outline: none; }
 .ap-q-kql { max-height: 9.5em; overflow: auto; }
 .ap-q-status { font-size: 12px; }
 .ap-q-empty { font-size: 13px; padding: 4px 0; }
@@ -408,4 +452,5 @@ export const queryCss = `
 .ap-q-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 10px; }
 .ap-q-confirm .ap-note { margin-bottom: 10px; }
 .ap-q-tagline { font-size: 12px; }
+.ap-q-note { font-size: 12px; margin-top: 6px; }
 `;

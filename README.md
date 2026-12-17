@@ -126,8 +126,8 @@ It needs no client secret.
 1. Microsoft Entra ID → **App registrations** → **New registration**.
 2. Redirect URI: platform **Single-page application (SPA)**. Each browser has its own URI. The settings page shows the URI for the current browser. Add one for each browser you use:
    - Chrome (Chrome Web Store or unpacked): `https://ognpobhfkofcebffelcfkljmbefneneb.chromiumapp.org/`
-   - Firefox: `https://4eb5b13319fa9ec1712a78f2dadc0693a7ae93fc.extensions.allizom.org/`
-   - Edge Add-ons and Firefox Add-ons builds get other IDs, so they need their own URIs.
+   - Firefox (Firefox Add-ons or unpacked): `https://4eb5b13319fa9ec1712a78f2dadc0693a7ae93fc.extensions.allizom.org/`
+   - Edge Add-ons gives the extension another ID, so it needs its own URI.
 3. Copy the **Application (client) ID** into the extension settings. Set **Tenant** to the tenant ID if you use a tenant that is not your home tenant, or if you sign in with a personal Microsoft account (the `organizations` endpoint does not accept personal accounts).
 4. On first sign-in, consent to `Azure Service Management / user_impersonation`. If your organization blocks user consent, an admin must grant it.
 
@@ -342,6 +342,30 @@ One-time setup:
 5. Protect the release: on the environment, add yourself as a required reviewer and allow deployments only from tags `v*`. Add a tag ruleset so that only you can create `v*` tags.
 
 Without the secrets, the workflow makes the GitHub release only.
+
+### Firefox Add-ons
+
+The release also attaches `azure-palette-<version>-firefox.zip` (`npm run package:firefox`); CI keeps the same
+files as the `azure-palette-firefox-<sha>` artifact. Upload it by hand at https://addons.mozilla.org/developers/.
+The add-on ID is fixed in `build.mjs` (`azure-palette@azure-palette.dev`), so the redirect URI does not change.
+
+The bundles are minified, so Firefox Add-ons asks for the source code. Upload the GitHub source zip of the
+release tag (`https://github.com/nquandt/azure-palette/archive/refs/tags/vX.Y.Z.zip`) and give the reviewers
+these build steps:
+
+```sh
+# Node.js 24 or later, npm 11 or later, on Linux, macOS or Windows
+npm ci
+npm run package:firefox   # -> release/azure-palette-<version>-firefox.zip (the same files as dist-firefox/)
+```
+
+Notes for the reviewers:
+
+- `model.js` bundles Transformers.js and ONNX Runtime Web from npm (`package-lock.json`). Its only `import()`
+  loads `ort/ort-wasm-simd-threaded.mjs` from the package. The build removes the CDN URL of ONNX Runtime and
+  fails if one is still there. The model files (data, not code) come from huggingface.co, pinned to a commit
+  and checked with SHA-256 (`src/model/files.ts`), only after the user turns on the local model.
+- The extension has no telemetry. It sends data only to Microsoft endpoints (see [PRIVACY.md](PRIVACY.md)).
 
 ## License
 

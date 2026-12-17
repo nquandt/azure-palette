@@ -62,6 +62,8 @@ export interface Surface {
   onKey?(e: KeyboardEvent, ctx: SurfaceContext): boolean;
   /** The input text changed while the surface is open. */
   onInput?(text: string, ctx: SurfaceContext): void;
+  /** Underlines for the input text: the words that the surface understood. Runs on each key: fast, no network. */
+  marks?(text: string): InputMark[];
   /** The text in the input when the surface opens. Default: an empty input. */
   input?: string;
   /** Input placeholder. */
@@ -70,6 +72,16 @@ export interface Surface {
   hints?: Array<[string, string]>;
   /** The palette calls this when the surface closes. */
   dispose?(): void;
+}
+
+/** An underline under some characters of the palette input. */
+export interface InputMark {
+  start: number;
+  end: number;
+  /** A CSS color. */
+  color: string;
+  /** Dashed: a guess (for example a word read as part of a name). */
+  dashed?: boolean;
 }
 
 export interface SurfaceEntry {
