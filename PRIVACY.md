@@ -16,6 +16,7 @@ Palette for Azure is a browser extension. It adds a command palette to the Azure
 | Data | Why | Where it is kept |
 | --- | --- | --- |
 | Microsoft Entra ID tokens | To call Azure as you, with your own app registration | IndexedDB of the extension, on your device. Web pages and content scripts cannot read it. |
+| Your account name, email address and tenant ID (from the sign-in token) | To show who is signed in, and to sign in again without a prompt | `chrome.storage.local`, on your device |
 | An index of your Azure resources (names, IDs, types, locations, tags) | To find resources fast | `chrome.storage.local`, on your device |
 | Settings (client ID, tenant, feature switches) | To remember your choices | `chrome.storage.sync`. If you turn on Chrome sync, Google syncs the settings between your browsers. |
 | An API key for an AI endpoint (optional) | The Ask feature, if you use key mode | IndexedDB of the extension, on your device only. It is never synced. |
