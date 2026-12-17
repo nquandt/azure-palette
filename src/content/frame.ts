@@ -1,7 +1,11 @@
 /**
- * Content script for portal iframes (blades from *.portal.azure.net and others).
+ * Content script for iframes in the portal: blades (*.portal.azure.net,
+ * *.ext.azure.com) and embedded products (sandboxes.azure.com, …). It matches
+ * all of *.azure.com and *.azure.net, because Azure adds new embedded hosts.
  * Key events in an iframe do not reach the top page, so this script sends
  * Ctrl/Cmd+K to the background, which opens the palette in the top frame.
+ * The background does that only when the top page of the tab is the portal.
+ * In a top-level page (not an iframe) the script does nothing.
  */
 import { getSettings, onSettingsChanged } from '../shared/settings.ts';
 import { isPaletteHotkey } from './hotkey.ts';

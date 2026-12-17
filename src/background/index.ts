@@ -104,8 +104,9 @@ async function handle(msg: BgMessage, sender: chrome.runtime.MessageSender): Pro
       return null;
     }
     case 'palette/toggle':
-      // From a portal iframe: forward to the top frame of the same tab.
-      if (sender.tab?.id) await chrome.tabs.sendMessage(sender.tab.id, { type: 'palette/toggle' } satisfies TabMessage, { frameId: 0 });
+      // From an iframe (a blade, or an embedded product like sandboxes.azure.com): forward to the
+      // top frame of the same tab, but only when that tab is the portal.
+      if (sender.tab?.id && isPortalUrl(sender.tab.url)) await chrome.tabs.sendMessage(sender.tab.id, { type: 'palette/toggle' } satisfies TabMessage, { frameId: 0 });
       return null;
     case 'options/open':
       await chrome.runtime.openOptionsPage();
