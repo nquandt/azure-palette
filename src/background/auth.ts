@@ -1,0 +1,252 @@
+/**
+ * Microsoft Entra ID sign-in with the authorization code flow and PKCE.
+ *
+ * The app registration must have a "Single-page application" platform with the
+ * redirect URI from chrome.identity.getRedirectURL(). The token request goes
+ * from the service worker with an Origin header, which the SPA platform requires.
+ */
+import { getSettings } from '../shared/settings.ts';
+import { K } from '../shared/storage.ts';
+import type { AuthStatus } from '../shared/types.ts';
+
+const AUTHORITY = 'https://login.microsoftonline.com';
+/** The APIs the extension calls. ARM is always necessary; the others are optional features. */
+export type Api = 'arm' | 'logs' | 'ask';
+const API_SCOPE: Record<Api, string> = {
+  arm: 'https://management.azure.com/user_impersonation',
+  logs: 'https://api.loganalytics.io/Data.Read',
+  // Ask in 'entra' mode: Azure OpenAI (Azure AI services) with the user's own token.
+  ask: 'https://cognitiveservices.azure.com/user_impersonation',
+};
+const BASE_SCOPES = 'offline_access openid profile';
+const scopesFor = (api: Api) => `${API_SCOPE[api]} ${BASE_SCOPES}`;
+
+interface Token {
+  accessToken: string;
+  expiresAt: number;
+}
+
+interface AuthState {
+  /** ARM token (kept at the top level for older stored states). */
+  accessToken?: string;
+  expiresAt?: number;
+  /** Tokens for the other APIs. One refresh token works for all of them. */
+  other?: Partial<Record<Exclude<Api, 'arm'>, Token>>;
+  refreshToken?: string;
+  tenantId?: string;
+  account?: string;
+  name?: string;
+}
+
+export class AuthError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export function redirectUri(): string {
+  return chrome.identity.getRedirectURL();
+}
+
+async function load(): Promise<AuthState> {
+  return ((await chrome.storage.local.get(K.auth))[K.auth] as AuthState | undefined) ?? {};
+}
+
+async function save(s: AuthState): Promise<void> {
+  await chrome.storage.local.set({ [K.auth]: s });
+}
+
+export async function authStatus(): Promise<AuthStatus> {
+  const s = await load();
+  return { signedIn: !!(s.refreshToken || s.accessToken), account: s.account, name: s.name, tenantId: s.tenantId };
+}
+
+export async function signOut(): Promise<void> {
+  await chrome.storage.local.remove(K.auth);
+}
+
+function b64url(bytes: Uint8Array): string {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function randomString(n: number): string {
+  return b64url(crypto.getRandomValues(new Uint8Array(n)));
+}
+
+function decodeJwt(token: string): Record<string, unknown> {
+  try {
+    const part = token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(
+      Array.from(atob(part), (c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(''),
+    );
+    return JSON.parse(json) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+async function tokenRequest(tenant: string, body: Record<string, string>): Promise<Record<string, unknown>> {
+  const res = await fetch(`${AUTHORITY}/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(body),
+  });
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    const desc = String(json.error_description ?? `HTTP ${res.status}`).split('\r\n')[0]!;
+    // AADSTS65001: the user (or an admin) has not consented to the scope.
+    const consent = (json.error_codes as number[] | undefined)?.includes(65001) || json.suberror === 'consent_required';
+    throw new AuthError(consent ? 'consent_required' : String(json.error ?? 'token_error'), desc);
+  }
+  return json;
+}
+
+async function storeTokens(json: Record<string, unknown>, prev: AuthState, api: Api = 'arm'): Promise<AuthState> {
+  const access = String(json.access_token);
+  const expiresAt = Date.now() + Number(json.expires_in ?? 3600) * 1000;
+  const claims = json.id_token ? decodeJwt(String(json.id_token)) : decodeJwt(access);
+  const state: AuthState = {
+    accessToken: api === 'arm' ? access : prev.accessToken,
+    expiresAt: api === 'arm' ? expiresAt : prev.expiresAt,
+    other: api === 'arm' ? prev.other : { ...prev.other, [api]: { accessToken: access, expiresAt } },
+    refreshToken: (json.refresh_token as string | undefined) ?? prev.refreshToken,
+    tenantId: (claims.tid as string | undefined) ?? prev.tenantId,
+    account: (claims.preferred_username as string | undefined) ?? (claims.upn as string | undefined) ?? prev.account,
+    name: (claims.name as string | undefined) ?? prev.name,
+  };
+  await save(state);
+  return state;
+}
+
+/** Runs the browser sign-in flow. With interactive=false it only succeeds if no UI is needed. */
+async function authorize(interactive: boolean, loginHint?: string, api: Api = 'arm'): Promise<AuthState> {
+  const settings = await getSettings();
+  if (!settings.clientId) {
+    throw new AuthError('no_client_id', 'Set the application (client) ID in the Azure Palette settings.');
+  }
+  const tenant = settings.tenant.trim() || 'organizations';
+  const verifier = randomString(48);
+  const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  const state = randomString(16);
+
+  const url = new URL(`${AUTHORITY}/${encodeURIComponent(tenant)}/oauth2/v2.0/authorize`);
+  url.search = new URLSearchParams({
+    client_id: settings.clientId,
+    response_type: 'code',
+    response_mode: 'query',
+    redirect_uri: redirectUri(),
+    scope: scopesFor(api),
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    // A first sign-in lets the user pick the account. A consent for one more API
+    // uses the account that is signed in; Entra ID shows the consent page.
+    ...(interactive ? (api === 'arm' ? { prompt: 'select_account' } : {}) : { prompt: 'none' }),
+    ...(loginHint ? { login_hint: loginHint } : {}),
+  }).toString();
+
+  let result: string | undefined;
+  try {
+    result = await chrome.identity.launchWebAuthFlow({ url: url.toString(), interactive });
+  } catch (e) {
+    throw new AuthError(interactive ? 'auth_cancelled' : 'interaction_required', (e as Error).message);
+  }
+  if (!result) throw new AuthError('auth_cancelled', 'Sign-in was cancelled.');
+  const params = new URL(result).searchParams;
+  if (params.get('error')) {
+    throw new AuthError(params.get('error')!, params.get('error_description') ?? params.get('error')!);
+  }
+  if (params.get('state') !== state) throw new AuthError('state_mismatch', 'Sign-in state does not match.');
+  const code = params.get('code');
+  if (!code) throw new AuthError('no_code', 'Sign-in returned no code.');
+
+  const json = await tokenRequest(tenant, {
+    client_id: settings.clientId,
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: redirectUri(),
+    code_verifier: verifier,
+    scope: scopesFor(api),
+  });
+  return storeTokens(json, api === 'arm' ? {} : await load(), api);
+}
+
+/** Asks the user to consent to Log Analytics Data.Read. */
+export async function consentLogs(): Promise<void> {
+  const s = await load();
+  await authorize(true, s.account, 'logs');
+}
+
+/** Asks the user to consent to Azure AI services (Azure OpenAI) for Ask. */
+export async function consentAsk(): Promise<void> {
+  const s = await load();
+  await authorize(true, s.account, 'ask');
+}
+
+export async function signIn(): Promise<AuthStatus> {
+  await authorize(true);
+  return authStatus();
+}
+
+const inflight = new Map<Api, Promise<string>>();
+
+/** Returns a valid access token for the API. Refreshes or signs in silently when it must. */
+export function getAccessToken(force = false, api: Api = 'arm'): Promise<string> {
+  let p = inflight.get(api);
+  if (!p) {
+    p = acquire(force, api).finally(() => inflight.delete(api));
+    inflight.set(api, p);
+  }
+  return p;
+}
+
+function cached(s: AuthState, api: Api): Token | undefined {
+  if (api === 'arm') return s.accessToken ? { accessToken: s.accessToken, expiresAt: s.expiresAt ?? 0 } : undefined;
+  return s.other?.[api];
+}
+
+async function refresh(s: AuthState, api: Api): Promise<string> {
+  const settings = await getSettings();
+  const json = await tokenRequest(s.tenantId || settings.tenant || 'organizations', {
+    client_id: settings.clientId,
+    grant_type: 'refresh_token',
+    refresh_token: s.refreshToken!,
+    scope: `${API_SCOPE[api]} offline_access`,
+  });
+  await storeTokens(json, s, api);
+  return String(json.access_token);
+}
+
+async function acquire(force: boolean, api: Api): Promise<string> {
+  const s = await load();
+  const tok = cached(s, api);
+  if (!force && tok && tok.expiresAt > Date.now() + 120_000) return tok.accessToken;
+
+  const settings = await getSettings();
+  if (s.refreshToken && settings.clientId) {
+    try {
+      return await refresh(s, api);
+    } catch (e) {
+      // No consent for this API: only the user can fix that.
+      if (e instanceof AuthError && e.code === 'consent_required') throw e;
+      // Otherwise the refresh token expired (24 h for SPA clients).
+    }
+  }
+  if (api !== 'arm') {
+    // A new ARM sign-in gives a new refresh token. Then try this API once more.
+    await getAccessToken(true, 'arm');
+    return refresh(await load(), api);
+  }
+  if (s.account || s.refreshToken) {
+    try {
+      return (await authorize(false, s.account)).accessToken!;
+    } catch {
+      /* fall through */
+    }
+  }
+  throw new AuthError('interaction_required', 'Sign in to Azure Palette.');
+}

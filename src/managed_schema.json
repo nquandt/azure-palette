@@ -1,0 +1,113 @@
+{
+  "type": "object",
+  "properties": {
+    "clientId": {
+      "title": "Application (client) ID",
+      "description": "Client ID of the Microsoft Entra ID app registration that Azure Palette signs in with. The app needs a single-page application redirect URI for the extension and the delegated permission Azure Service Management / user_impersonation.",
+      "type": "string"
+    },
+    "tenant": {
+      "title": "Tenant",
+      "description": "Tenant ID or domain to sign in to. Default: organizations.",
+      "type": "string"
+    },
+    "openIn": {
+      "title": "Open results in",
+      "description": "current or new (tab).",
+      "type": "string",
+      "enum": [
+        "current",
+        "new"
+      ]
+    },
+    "theme": {
+      "title": "Theme",
+      "description": "auto (match the portal), system, light or dark.",
+      "type": "string",
+      "enum": [
+        "auto",
+        "system",
+        "light",
+        "dark"
+      ]
+    },
+    "syncIntervalMinutes": {
+      "title": "Index refresh interval (minutes)",
+      "description": "0 means manual refresh only.",
+      "type": "integer"
+    },
+    "maxResults": {
+      "title": "Results to show",
+      "type": "integer"
+    },
+    "actions": {
+      "title": "Actions for a resource",
+      "description": "tab: press Tab. assume: also show the actions of a clear best match while typing.",
+      "type": "string",
+      "enum": ["tab", "assume"]
+    },
+    "cards": {
+      "title": "Cards (restart, create, query)",
+      "description": "assume: a card opens while typing. tab: press Tab to open the card.",
+      "type": "string",
+      "enum": ["assume", "tab"]
+    },
+    "cardsAt": {
+      "title": "How sure the palette must be to offer a card",
+      "type": "string",
+      "enum": ["high", "medium", "low"]
+    },
+    "assumeAt": {
+      "title": "How clear the match must be for assume",
+      "type": "string",
+      "enum": ["high", "medium", "low"]
+    },
+    "pageHotkey": {
+      "title": "Ctrl+K / Cmd+K in the portal",
+      "type": "boolean"
+    },
+    "facts": {
+      "title": "Facts card: live values, free IPs and metrics (reads only)",
+      "type": "boolean"
+    },
+    "ai": {
+      "title": "Text understanding",
+      "description": "'local' uses a small model (about 24 MB) that the extension downloads and runs. 'on-device' uses the browser's built-in model (Chrome, Edge). 'off' turns it off. The text stays on the computer in all cases.",
+      "type": "string",
+      "enum": [
+        "off",
+        "local",
+        "on-device"
+      ]
+    },
+    "aiModelUrl": {
+      "title": "Local model source",
+      "description": "Folder URL with the model files for 'local' (a mirror of Xenova/all-MiniLM-L6-v2 at the pinned revision; the server must allow CORS). Empty means Hugging Face. The extension checks each file with its built-in SHA-256, so the files must be identical.",
+      "type": "string"
+    },
+    "aliases": {
+      "title": "Search aliases",
+      "description": "Words that the palette replaces before the search, one 'word = replacement' per line or separated by commas. For example: pmt = payments, ord = orders.",
+      "type": "string"
+    },
+    "askEndpoint": {
+      "title": "Ask: model endpoint",
+      "description": "The team's model for Ask: an Azure OpenAI resource URL (https://<name>.openai.azure.com) or the base URL of an OpenAI-compatible API. Empty means Ask is off. The question, matched resource names and IDs, and read-only results go only to this endpoint. Each user still allows the host once on the settings page.",
+      "type": "string"
+    },
+    "askModel": {
+      "title": "Ask: deployment or model",
+      "description": "The Azure OpenAI deployment name, or the model name for an OpenAI-compatible API.",
+      "type": "string"
+    },
+    "askAuth": {
+      "title": "Ask: sign-in",
+      "description": "'entra' uses the user's Entra ID token for Azure OpenAI (the user needs the Cognitive Services OpenAI User role). 'key' uses an API key that each user enters on the settings page. Keys are never set by policy.",
+      "type": "string",
+      "enum": [
+        "entra",
+        "key"
+      ]
+    }
+  }
+}

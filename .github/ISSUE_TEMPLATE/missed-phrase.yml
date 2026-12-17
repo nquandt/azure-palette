@@ -1,0 +1,43 @@
+name: Missed phrase
+description: The palette did not understand a phrase. Use "Copy a miss report" in the palette to fill this in.
+labels: [phrase]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove names of your resources, people and companies before you submit. The palette copies
+        the report with the words from your index replaced by `<name>`. Read it again before you paste it.
+  - type: textarea
+    id: phrase
+    attributes:
+      label: Phrase
+      description: What you typed. Use <name> for each resource name.
+      placeholder: who scaled down <name> <name>
+    validations:
+      required: true
+  - type: dropdown
+    id: expected
+    attributes:
+      label: What I expected
+      options:
+        - Error logs
+        - Logs
+        - Access (IAM)
+        - Activity log
+        - Tags
+        - Locks
+        - Copy the resource ID
+        - Open the resource
+        - Something new (describe it below)
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: For a new action, the portal page you went to.
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Text understanding
+      options: [off, local, on-device]

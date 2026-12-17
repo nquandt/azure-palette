@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Azure Palette settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icons/icon48.png" width="32" height="32" alt="" />
+        <div>
+          <h1>Azure Palette</h1>
+          <p class="muted">A command palette for the Azure portal. Press <kbd id="shortcut">Ctrl+Shift+K</kbd> or <kbd class="mod">Ctrl</kbd>+<kbd>K</kbd> on portal.azure.com.</p>
+        </div>
+      </header>
+
+      <div id="perm" class="notice" hidden>
+        <span>Azure Palette needs access to <b>portal.azure.com</b> and <b>management.azure.com</b>.</span>
+        <button id="grant">Allow access</button>
+      </div>
+      <div id="managed" class="notice" hidden>
+        <span>Your organization sets some of these settings. You cannot change them here.</span>
+      </div>
+
+      <section>
+        <h2>1. App registration</h2>
+        <p class="muted">
+          Azure Palette reads your resources from Azure Resource Graph with your own sign-in. It needs a Microsoft Entra ID
+          app registration with a <b>Single-page application</b> redirect URI. No client secret is necessary.
+        </p>
+        <label>Redirect URI</label>
+        <div class="row">
+          <input id="redirect" readonly />
+          <button id="copy-redirect" class="secondary">Copy</button>
+        </div>
+        <details>
+          <summary>How to make the app registration</summary>
+          <ol>
+            <li>In the portal, open <b>Microsoft Entra ID → App registrations → New registration</b>.</li>
+            <li>Name: <code>Azure Palette</code>. Supported account types: <i>this organizational directory only</i> (or any directory).</li>
+            <li>Redirect URI: select <b>Single-page application (SPA)</b> and paste the redirect URI above. Click <b>Register</b>.</li>
+            <li>Copy the <b>Application (client) ID</b> into the field below. Copy the <b>Directory (tenant) ID</b> too if you sign in to a tenant that is not your home tenant.</li>
+            <li>The extension asks for the delegated <code>Azure Service Management / user_impersonation</code> permission when you sign in. If your organization blocks user consent, an admin must grant it.</li>
+          </ol>
+          <p>Or use the Azure CLI (Bash):</p>
+          <pre id="cli"></pre>
+        </details>
+        <div class="grid">
+          <div>
+            <label for="clientId">Application (client) ID</label>
+            <input id="clientId" placeholder="00000000-0000-0000-0000-000000000000" spellcheck="false" />
+          </div>
+          <div>
+            <label for="tenant">Tenant</label>
+            <input id="tenant" placeholder="organizations" spellcheck="false" />
+            <small class="muted">Tenant ID or domain. "organizations" uses your home tenant. For a personal Microsoft account (outlook.com, gmail.com), you must enter the tenant ID.</small>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>2. Account</h2>
+        <div class="row between">
+          <div id="account" class="muted">Not signed in.</div>
+          <div class="row">
+            <button id="signin">Sign in</button>
+            <button id="signout" class="secondary" hidden>Sign out</button>
+          </div>
+        </div>
+        <div id="auth-error" class="error" hidden></div>
+      </section>
+
+      <section>
+        <h2>3. Resource index</h2>
+        <div class="row between">
+          <div>
+            <div id="index-info">No index yet.</div>
+            <div id="sync-info" class="muted"></div>
+          </div>
+          <div class="row">
+            <button id="sync" class="secondary">Refresh now</button>
+            <button id="clear" class="secondary">Clear</button>
+          </div>
+        </div>
+        <label for="syncIntervalMinutes">Automatic refresh</label>
+        <select id="syncIntervalMinutes">
+          <option value="0">Manual only</option>
+          <option value="15">Every 15 minutes</option>
+          <option value="30">Every 30 minutes</option>
+          <option value="60">Every hour</option>
+          <option value="240">Every 4 hours</option>
+          <option value="1440">Every day</option>
+        </select>
+      </section>
+
+      <section>
+        <h2>4. Behavior</h2>
+        <div class="grid">
+          <div>
+            <label for="openIn">Enter opens results in</label>
+            <select id="openIn">
+              <option value="current">The current tab</option>
+              <option value="new">A new tab</option>
+            </select>
+            <small class="muted"><kbd class="mod">Ctrl</kbd>+<kbd>Enter</kbd> does the other one.</small>
+          </div>
+          <div>
+            <label for="theme">Theme</label>
+            <select id="theme">
+              <option value="auto">Match the portal</option>
+              <option value="system">Match the system</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
+          <div>
+            <label for="maxResults">Results to show</label>
+            <select id="maxResults">
+              <option value="20">20</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </div>
+          <div>
+            <label for="cards">Cards (restart, create, query)</label>
+            <select id="cards">
+              <option value="assume">Assume: open the card while I type</option>
+              <option value="tab">Press Tab to open the card</option>
+            </select>
+            <small class="muted">The card is a preview. A change always needs a confirm.</small>
+          </div>
+          <div>
+            <label for="cardsAt">Offer a card when the palette is</label>
+            <select id="cardsAt">
+              <option value="high">Sure: one card clearly fits</option>
+              <option value="medium">Fairly sure</option>
+              <option value="low">Guessing: offer more cards</option>
+            </select>
+          </div>
+          <div>
+            <label for="actions">Actions for a resource</label>
+            <select id="actions">
+              <option value="tab">Press Tab to see them</option>
+              <option value="assume">Assume: show them while I type</option>
+            </select>
+            <small class="muted">Tab always works. With assume, the actions of a clear best match show under it.</small>
+          </div>
+          <div>
+            <label for="assumeAt">Assume when the match is</label>
+            <select id="assumeAt">
+              <option value="high">Certain: one result alone has all my words</option>
+              <option value="medium">Likely: the best result is well ahead</option>
+              <option value="low">Any: always the best result</option>
+            </select>
+          </div>
+          <div class="wide">
+            <label for="aliases">Search aliases</label>
+            <textarea id="aliases" rows="3" spellcheck="false" placeholder="pmt = payments&#10;ord = orders"></textarea>
+            <small class="muted">One <code>word = replacement</code> on each line. Environments need no alias: <code>prd</code>, <code>-p</code> and <code>production</code> already match <code>prod</code>.</small>
+          </div>
+          <div>
+            <label>Facts</label>
+            <label class="check"><input type="checkbox" id="facts" /> Answer <code>orders web url</code>, <code>free ips in wms subnet</code>, <code>cpu orders api 24h</code></label>
+            <small class="muted">Reads live values with Resource Graph and Azure Monitor. Reads only. Secrets are never shown.</small>
+          </div>
+          <div>
+            <label>Keyboard shortcut</label>
+            <label class="check"><input type="checkbox" id="pageHotkey" /> Also open with <kbd class="mod">Ctrl</kbd>+<kbd>K</kbd> in the portal</label>
+            <small class="muted"><a href="#" id="shortcuts">Change the browser shortcut</a></small>
+          </div>
+        </div>
+      </section>
+      <section id="features">
+        <h2>5. Features</h2>
+        <p class="muted">The palette shows a feature only when it can work. Without the access, a feature uses a smaller form.</p>
+        <div class="feature">
+          <div>
+            <b>Log results in the palette</b>
+            <div class="muted">Type <code>errors payments api</code> or <code>logs orders prod 24h</code>. With this on, the palette runs the query and shows the rows. Without it, the same row opens the portal Logs blade with the query.</div>
+            <div id="logs-state" class="state"></div>
+            <div id="logs-error" class="error" hidden></div>
+          </div>
+          <button id="logs-enable">Turn on</button>
+        </div>
+        <div class="feature">
+          <div>
+            <b>Text understanding</b>
+            <div class="muted">Free text such as <i>why is checkout crashing in prod</i> becomes a palette action. The text stays on this computer. The palette works fully without it.</div>
+            <div class="muted"><b>Small local model</b>: a 24 MB model that the extension downloads one time and runs itself. It suggests the action while you type. Works in all browsers.<br><b>Browser built-in model</b>: Chrome and Edge only (about 2 GB). It rewrites the text when you select "Interpret".</div>
+            <div id="ai-state" class="state"></div>
+            <progress id="ai-progress" max="1" value="0" hidden></progress>
+          </div>
+          <div class="col">
+            <select id="ai">
+              <option value="off">Off</option>
+              <option value="local">Small local model</option>
+              <option value="on-device">Browser built-in model</option>
+            </select>
+            <button id="ai-download" class="secondary" hidden>Download the model</button>
+            <button id="ai-remove" class="secondary" hidden>Remove the model</button>
+          </div>
+        </div>
+        <div class="feature" id="ask-feature">
+          <div class="grow">
+            <b>Ask (your team's model)</b>
+            <div class="muted">Type a question such as <i>why can't sam deploy to orders prod?</i> and select "Ask your team's model". The palette reads role assignments and the activity log with your token (read only) and your team's model explains the result. Off by default.</div>
+            <div class="muted">The question, the names and IDs of the matched resources and the read results go <b>only to the endpoint below</b>, and only when you run the Ask row. Nothing is sent while you type. The model never gets a token, and Ask makes no changes in Azure.</div>
+            <div class="grid">
+              <div class="wide">
+                <label for="askEndpoint">Endpoint</label>
+                <input id="askEndpoint" placeholder="https://contoso-ai.openai.azure.com" spellcheck="false" />
+                <small class="muted">An Azure OpenAI resource URL, or the base URL of an OpenAI-compatible API (it must answer <code>/chat/completions</code>).</small>
+              </div>
+              <div>
+                <label for="askAuth">Sign-in</label>
+                <select id="askAuth">
+                  <option value="entra">My Entra ID account (Azure OpenAI)</option>
+                  <option value="key">An API key</option>
+                </select>
+              </div>
+              <div>
+                <label for="askModel">Deployment or model</label>
+                <input id="askModel" placeholder="gpt-4o" spellcheck="false" />
+              </div>
+              <div class="wide" id="ask-key-row" hidden>
+                <label for="ask-key">API key</label>
+                <input id="ask-key" type="password" autocomplete="off" spellcheck="false" placeholder="Kept on this computer only" />
+                <small class="muted">Kept in this browser's local storage. It is not synced and not sent anywhere but the endpoint.</small>
+              </div>
+            </div>
+            <small id="ask-entra-help" class="muted">Your account needs the <b>Cognitive Services OpenAI User</b> role on the resource. The app registration needs the delegated permission <i>Azure Cognitive Services / user_impersonation</i>; if your organization blocks user consent, an admin must grant it.</small>
+            <div id="ask-state" class="state"></div>
+            <div id="ask-error" class="error" hidden></div>
+          </div>
+          <div class="col">
+            <button id="ask-save">Save and allow</button>
+            <button id="ask-off" class="secondary">Turn off</button>
+          </div>
+        </div>
+      </section>
+      <p id="saved" class="muted saved" hidden>Saved</p>
+    </main>
+    <script src="options.js" type="module"></script>
+  </body>
+</html>

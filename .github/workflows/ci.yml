@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:all
+      - run: npm run lint:firefox
+  # The phrase check. A change to VERB_EXAMPLES, MIN_SCORE or the fixtures must keep
+  # every fixture sentence free of wrong actions, and must not lower the right count.
+  intents:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: .model
+          key: model-${{ hashFiles('src/model/files.ts') }}
+      - run: node scripts/fetch-model.mts .model
+      - run: npm run eval -- --min=47
+      - run: npm run eval -- test/fixtures/intents-holdout.json --min=15

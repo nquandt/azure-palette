@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Azure Palette harness</title>
+    <style>
+      body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; padding: 24px; }
+      body.fxs-mode-dark { background: #1b1a19; color: #faf9f8;
+        --colorControlBackground: #1b1a19; --colorTextPrimary: #faf9f8; --colorTextSecondary: #a19f9d;
+        --colorControlBorderSecondary: #605e5c; --colorTextBrand: #2899f5; --colorControlBackgroundHover: #323130; }
+      body.fxs-mode-light { background: #fff; color: #323130; }
+      button { margin-right: 8px; }
+      #log { font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; margin-top: 16px; }
+    </style>
+  </head>
+  <body class="fxs-theme-dark fxs-mode-dark">
+    <h2>Azure Palette harness</h2>
+    <p>Press Ctrl+K (or Cmd+K). The data is mock data: no Azure calls.</p>
+    <button id="open">Open palette</button>
+    <button id="theme">Toggle portal theme</button>
+    <button id="ctx">Set current page to a resource</button>
+    <div id="log"></div>
+    <script type="module" src="harness.js"></script>
+  </body>
+</html>

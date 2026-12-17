@@ -1,0 +1,18 @@
+[
+  ["catalog api latency spikes in prod", "errors"],
+  ["gateway dev gives 502 bad gateway", "errors"],
+  ["reports worker stopped processing messages", "errors"],
+  ["notify api health check failing", "errors"],
+  ["what does the search worker write to stdout", "logs"],
+  ["live output from billing api test", "logs"],
+  ["let kim read the orders key vault", "iam"],
+  ["revoke bob on rg inventory prod", "iam"],
+  ["permission denied when deploying to catalog dev", "iam"],
+  ["who restarted the identity api last night", "activity"],
+  ["who deleted the secret in kv payments prod", "activity"],
+  ["changes to the gateway in the past week", "activity"],
+  ["which team owns sb orders prod", "tags"],
+  ["stop anyone from deleting the reports sql server", "locks"],
+  ["arm id of the payments storage account", "copy-id"],
+  ["jump to the billing app service", "open"]
+]

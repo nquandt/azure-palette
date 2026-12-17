@@ -1,0 +1,141 @@
+{
+  "_doc": "Eval for merge: each phrase and the live card it must open (null: no card, just search). Add phrases for a new card. See src/palette/surfaces/route.ts.",
+  "cards": [
+    [
+      "restart orders api prod",
+      "act"
+    ],
+    [
+      "bounce the payments api in dev",
+      "act"
+    ],
+    [
+      "stop app orders web prod",
+      "act"
+    ],
+    [
+      "start ca-orders-worker-prod",
+      "act"
+    ],
+    [
+      "restart orders",
+      null
+    ],
+    [
+      "new storage account in orders prod westeurope",
+      "form"
+    ],
+    [
+      "create a key vault for payments prod",
+      "form"
+    ],
+    [
+      "vms without owner tag in prod",
+      "query"
+    ],
+    [
+      "how many storage accounts",
+      "query"
+    ],
+    [
+      "unattached disks",
+      "query"
+    ],
+    [
+      "count resources by location",
+      "query"
+    ],
+    [
+      "orders api prod",
+      null
+    ],
+    [
+      "payments prod",
+      null
+    ],
+    [
+      "kv orders",
+      null
+    ],
+    [
+      "storage prod",
+      null
+    ],
+    [
+      "logs payments api",
+      null
+    ],
+    [
+      "errors orders api prod",
+      null
+    ],
+    [
+      "iam kv orders prod",
+      null
+    ],
+    [
+      "add tag owner=payments",
+      null
+    ],
+    [
+      "why can't sam deploy to orders prod?",
+      null
+    ],
+    [
+      "new storage account",
+      null
+    ],
+    [
+      "restart",
+      null
+    ],
+    [
+      "> theme",
+      null
+    ],
+    [
+      "?",
+      null
+    ],
+    [
+      "orders web prod url",
+      "facts"
+    ],
+    [
+      "url ca-orders-api-prod",
+      "facts"
+    ],
+    [
+      "kv orders prod vault uri",
+      "facts"
+    ],
+    [
+      "min tls version app-orders-web-prod",
+      "facts"
+    ],
+    [
+      "cpu orders api prod",
+      "facts"
+    ],
+    [
+      "requests per minute in the last hour for orders api prod",
+      "facts"
+    ],
+    [
+      "orders url",
+      null
+    ],
+    [
+      "url",
+      null
+    ],
+    [
+      "what is the kubernetes version of aks prod?",
+      null
+    ],
+    [
+      "free ips in wms subnet",
+      null
+    ]
+  ]
+}
