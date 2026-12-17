@@ -303,11 +303,16 @@ Off by default. Type a question, for example `why can't sam deploy to orders pro
 
 ## Publishing (maintainers)
 
-1. Run `npm run package`. It builds `dist/` and writes `release/azure-palette-<version>-chrome.zip`. The zip's manifest has no `key`, and the build fails if a `cdn.jsdelivr.net` URL is in the bundle.
-2. Upload the zip in the Chrome Web Store dashboard (the same zip works for Edge Add-ons).
-3. After the first upload, open **Package** → **View public key**. Put that key (one line, no BEGIN/END lines) in `"key"` in `src/manifest.json`. Local builds then get the store's extension ID, so one redirect URI works for both.
-4. Add `https://<store extension id>.chromiumapp.org/` as an SPA redirect URI to each app registration.
-5. Privacy policy URL for the listing: https://github.com/nquandt/azure-palette/blob/main/PRIVACY.md
+Releases come from tags. `npm version patch` (or `minor`, `major`) sets the version in `package.json`, `src/manifest.json` and `src/shared/version.ts`, commits, and tags `vX.Y.Z`. Then run `git push --follow-tags`. The Release workflow tests the code, runs `npm run package`, and attaches `release/azure-palette-<version>-chrome.zip` to a GitHub release. Then it uploads the zip to the Chrome Web Store and submits it for review (Chrome Web Store API v2).
+
+One-time setup:
+
+1. Upload the first version by hand in the developer dashboard (the API cannot create an item). Fill in the store listing and the privacy tab. Privacy policy URL: https://github.com/nquandt/azure-palette/blob/main/PRIVACY.md
+2. Open **Package** → **View public key**. Put that key (one line, no BEGIN/END lines) in `"key"` in `src/manifest.json`. Local builds then get the store's extension ID, so one redirect URI works for both. Add `https://<store extension id>.chromiumapp.org/` as an SPA redirect URI to each app registration.
+3. In Google Cloud: enable the Chrome Web Store API, make an OAuth client (Web application, redirect URI `https://developers.google.com/oauthplayground`), and get a refresh token for the scope `https://www.googleapis.com/auth/chromewebstore` in the OAuth Playground. Set the OAuth consent screen to **In production**: in **Testing**, refresh tokens expire after 7 days.
+4. In GitHub, environment `chrome-web-store`: secrets `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`; variables `CWS_PUBLISHER_ID` (dashboard → Publisher → Settings) and `CWS_EXTENSION_ID`.
+
+Without the secrets, the workflow makes the GitHub release only.
 
 ## License
 

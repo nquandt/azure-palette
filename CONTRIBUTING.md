@@ -1,6 +1,8 @@
 # Contributing
 
-The palette has no telemetry. It learns new phrases only from issues and pull requests.
+The palette has no telemetry. It learns new phrases only from issues.
+
+**This repository does not accept pull requests.** Open an issue instead: a missed phrase, a bug, or an idea. The maintainer makes the change. The steps below are for the maintainer, and for forks.
 
 ## Add a phrase
 

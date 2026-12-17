@@ -1,0 +1,67 @@
+name: Release
+# Push a tag vX.Y.Z (npm version patch|minor|major, then git push --follow-tags).
+# The job tests the code, makes the store zip, attaches it to a GitHub release, and, when the
+# store secrets are set, uploads it to the Chrome Web Store and submits it for review.
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: chrome-web-store
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: The tag matches the versions
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          for v in "$(node -p "require('./package.json').version")" "$(node -p "require('./src/manifest.json').version")"; do
+            [ "$v" = "$TAG" ] || { echo "::error::tag v$TAG, but a version is $v. Use npm version."; exit 1; }
+          done
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run package
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/*.zip --title "$GITHUB_REF_NAME" --generate-notes
+      - name: Chrome Web Store upload and publish
+        env:
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
+        run: |
+          if [ -z "$REFRESH_TOKEN" ] || [ -z "$EXTENSION_ID" ]; then
+            echo "::warning::No store secrets: the zip is on the GitHub release only."; exit 0
+          fi
+          set -euo pipefail
+          TOKEN=$(curl -fsS https://oauth2.googleapis.com/token \
+            --data-urlencode "client_id=$CLIENT_ID" --data-urlencode "client_secret=$CLIENT_SECRET" \
+            --data-urlencode "refresh_token=$REFRESH_TOKEN" --data-urlencode grant_type=refresh_token | jq -r .access_token)
+          echo "::add-mask::$TOKEN"
+          API=https://chromewebstore.googleapis.com
+          ITEM="publishers/$PUBLISHER_ID/items/$EXTENSION_ID"
+          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -T release/*.zip "$API/upload/v2/$ITEM:upload" | tee upload.json
+          echo
+          cp upload.json status.json
+          # The upload can finish later: poll until no state in the answer is IN_PROGRESS.
+          for i in $(seq 1 30); do
+            grep -q IN_PROGRESS status.json || break
+            sleep 10
+            curl -fsS -H "Authorization: Bearer $TOKEN" "$API/v2/$ITEM:fetchStatus" > status.json
+          done
+          cat status.json; echo
+          if grep -qE 'FAILED|IN_PROGRESS' status.json; then echo "::error::The store did not accept the upload"; exit 1; fi
+          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" "$API/v2/$ITEM:publish" | tee publish.json
+          echo "Submitted for review. Check the developer dashboard for the review state."
