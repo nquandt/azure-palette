@@ -18,6 +18,15 @@ jobs:
       - run: npm test
       - run: npm run build:all
       - run: npm run lint:firefox
+      # The Chrome Web Store / Edge upload (no "key" in its manifest). The download from the run page
+      # is a zip that holds this zip: upload the inner azure-palette-<version>-chrome.zip to the store.
+      - run: npm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azure-palette-chrome-${{ github.sha }}
+          path: release/*.zip
+          if-no-files-found: error
+          retention-days: 30
   # The phrase check. A change to VERB_EXAMPLES, MIN_SCORE or the fixtures must keep
   # every fixture sentence free of wrong actions, and must not lower the right count.
   intents:
