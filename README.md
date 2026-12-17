@@ -4,6 +4,9 @@ A command palette for the [Azure portal](https://portal.azure.com). It downloads
 groups and subscriptions from Azure Resource Graph into a local index. Then it finds any of them in milliseconds,
 with fzf-style fuzzy search.
 
+Azure Palette is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.
+It has no telemetry. See the [privacy policy](PRIVACY.md).
+
 - **Open:** `Ctrl+Shift+K` (`⌘⇧K` on macOS) anywhere in the browser, or `Ctrl+K` / `⌘K` in the portal.
 - **Search:** type a few letters of the name. Initials work (`fdp` → `front-door-prod`).
 - **Act:** `Enter` opens the resource. `Ctrl+Enter` opens it in the other target (new tab or this tab). `Tab` shows the actions (IAM, activity log, tags, locks, resource group, copy ID…).
@@ -297,6 +300,14 @@ Off by default. Type a question, for example `why can't sam deploy to orders pro
 - More than one tenant in one index.
 - Safari: Safari has no `identity` API. Sign-in must use a normal tab and an `https://` redirect page.
 - A Web Worker or WASM for the search, if indexes get much larger than 100,000 items.
+
+## Publishing (maintainers)
+
+1. Run `npm run package`. It builds `dist/` and writes `release/azure-palette-<version>-chrome.zip`. The zip's manifest has no `key`, and the build fails if a `cdn.jsdelivr.net` URL is in the bundle.
+2. Upload the zip in the Chrome Web Store dashboard (the same zip works for Edge Add-ons).
+3. After the first upload, open **Package** → **View public key**. Put that key (one line, no BEGIN/END lines) in `"key"` in `src/manifest.json`. Local builds then get the store's extension ID, so one redirect URI works for both.
+4. Add `https://<store extension id>.chromiumapp.org/` as an SPA redirect URI to each app registration.
+5. Privacy policy URL for the listing: https://github.com/nquandt/azure-palette/blob/main/PRIVACY.md
 
 ## License
 

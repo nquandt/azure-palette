@@ -4,3 +4,4 @@ dist-firefox/
 harness-dist/
 *.pem
 .model/
+release/

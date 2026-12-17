@@ -99,4 +99,17 @@ if (watch) {
   }
 } else {
   await Promise.all(builds.map((b) => esbuild.build(clean(b))));
+  for (const target of targets) removeCdnDefault(`${OUT[target]}/model.js`);
+}
+
+/**
+ * transformers.js sets a jsdelivr URL as the default WASM path when it loads. runner.ts sets the
+ * packaged ort/ folder before it uses it, so the URL is never fetched. Store reviews scan for remote
+ * code URLs, so the build removes it, and fails if a jsdelivr URL is still in the file.
+ */
+function removeCdnDefault(file) {
+  const src = readFileSync(file, 'utf8');
+  const out = src.replaceAll('https://cdn.jsdelivr.net/npm/@huggingface/transformers@', 'ort/unused-default@');
+  if (out.includes('cdn.jsdelivr.net')) throw new Error(`${file}: a cdn.jsdelivr.net URL is still in the bundle`);
+  writeFileSync(file, out);
 }
