@@ -21,6 +21,7 @@ import type { Surface, SurfaceContext } from './surfaces/types.ts';
 import { logsSurface } from './surfaces/logs.ts';
 import { BUILTIN_ROLES, type EntraDetails, type EntraKind, type EntraObject, ENTRA_ORIGIN, KINDS_OF, KIND_LABEL, entraFromUrl, entraPrefix, guidOf, isEntraHost, roleAssignmentsQuery, searchText } from '../shared/entra.ts';
 import { type EntraEnv, guidLinkCommands, objectCommand, objectGroups, rolesCommand } from './entra.ts';
+import { type Prefix, PREFIXES, prefixHints, tips } from './prefixes.ts';
 
 /** Where the palette gets its data. The extension and the test harness each give one. */
 export interface PaletteData {
@@ -227,6 +228,8 @@ export class Palette {
   private entraTimer: ReturnType<typeof setTimeout> | undefined;
   /** The Entra object of the current page (an app registration, a group…). */
   private entraContext?: Pick<EntraObject, 'kind' | 'id' | 'appId'>;
+  /** The placeholder tip of this open. */
+  private tip = '';
 
   constructor(data: PaletteData, host: PaletteHost) {
     this.data = data;
@@ -262,6 +265,8 @@ export class Palette {
     this.previewHidden = '';
     this.input.value = '';
     this.input.focus();
+    const all = tips(this.settings.entra);
+    this.tip = all[Math.floor(Math.random() * all.length)]!;
     // Entra answers are for this open only (the background keeps them for a few minutes).
     this.entraAnswers.clear();
     this.entraFacts.clear();
@@ -583,13 +588,14 @@ export class Palette {
     else if (this.actionTarget) entries = this.actionsView(q);
     else if (q.startsWith('>')) entries = this.commandsView(q.slice(1));
     else if (q.trim() === '?') entries = [];
+    else if (q.trim() === ':') entries = this.prefixView();
     else if (prefix) entries = this.entraSearchEntries(prefix.text, prefix.kinds);
     else if (guid) entries = this.guidEntries(guid);
     else {
       const qa = applyAliases(q, this.aliases);
       const terms = parseQuery(qa);
       if (!terms.some((t) => !t.negate)) entries = this.homeView();
-      else entries = this.searchView(qa, terms);
+      else entries = this.withPrefixHints(q, this.searchView(qa, terms));
     }
     this.entries = entries;
     if (!keepSel || this.sel >= entries.length) this.sel = 0;
@@ -1175,8 +1181,43 @@ export class Palette {
     }
     if (!a || a.state === 'pending') return [{ kind: 'command', section, cmd: this.info('entra-wait', `Searching Entra ID for "${t}"…`) }];
     if (a.state === 'error') return [{ kind: 'command', section, cmd: this.info('entra-error', `Entra search failed: ${a.message}`) }];
-    if (!a.objects.length) return [{ kind: 'command', section, cmd: this.info('entra-none', `Nothing in Entra ID has "${t}" in its name`) }];
+    if (!a.objects.length) return [{ kind: 'command', section, cmd: this.info('entra-none', `Nothing in Entra ID has "${t}" in its name${readable.includes('user') ? ' or email' : ''}`) }];
     return a.objects.map((o) => ({ kind: 'command' as const, section: `${KIND_LABEL[o.kind]}s`, cmd: objectCommand(o, this.entraEnv()), entra: o }));
+  }
+
+  /** A prefix as a row: Enter types it. An Entra prefix without its permission opens the settings. */
+  private prefixCommand(p: Prefix): Command {
+    const missing = p.entra && !p.entra.some((k) => this.graphKinds().includes(k));
+    return {
+      id: `prefix:${p.prefix}`,
+      title: `${p.prefix}  ${p.title}`,
+      subtitle: missing
+        ? `${p.text}. Needs an Entra permission: Enter opens the settings`
+        : `${p.text} · ${p.example}${p.also.length ? ` · also ${p.also.map((a) => a + ':').join(' ')}` : ''}`,
+      badge: p.entra ? 'ID' : ':',
+      closes: false,
+      run: () => (missing ? this.data.openOptions() : this.setQuery(p.prefix + (p.entra ? ' ' : ''))),
+    };
+  }
+
+  /** ":" alone: all prefixes. */
+  private prefixView(): Entry[] {
+    return PREFIXES.filter((p) => !p.entra || this.settings.entra).map((p) => ({
+      kind: 'command' as const,
+      section: p.entra ? 'Search Entra ID (live)' : 'Filter Azure resources (combine them)',
+      cmd: this.prefixCommand(p),
+    }));
+  }
+
+  /** One word that starts a prefix ("gro", "rg", "type"): a hint row after the first results. */
+  private withPrefixHints(q: string, entries: Entry[]): Entry[] {
+    const hints = prefixHints(q).filter((p) => !p.entra || this.settings.entra);
+    if (!hints.length) return entries;
+    const rows: Entry[] = hints.map((p) => ({ kind: 'command', section: 'Search with a prefix', cmd: this.prefixCommand(p) }));
+    const at = Math.min(3, entries.length);
+    // The rows after the hints need a heading of their own.
+    const rest = entries.slice(at).map((e) => (e.section ? e : { ...e, section: 'More results' }));
+    return [...entries.slice(0, at), ...rows, ...rest];
   }
 
   /** The Entra object of the current page, in the home view. */
@@ -1516,7 +1557,7 @@ export class Palette {
       : t
       ? 'Search actions…'
       : count
-        ? `Search ${count.toLocaleString()} resources…   > commands   ? help`
+        ? `Search ${count.toLocaleString()} resources…   try ${this.tip || '> commands'}   ? help`
         : 'Search resources…   > commands   ? help';
   }
 
@@ -1591,20 +1632,22 @@ export class Palette {
     const el = h('div', { class: 'ap-help' });
     const section = (t: string) => el.append(h('div', { class: 'ap-section' }, t));
     const row = (code: string, text: string) => el.append(h('code', null, code), h('span', null, text));
-    section('Search');
+    const also = (p: Prefix) => (p.also.length ? ` (also ${p.also.map((a) => a + ':').join(', ')})` : '');
+    section('Search Azure resources');
     row('orders api', 'Fuzzy match. All words must match. Initials work: fdp → front-door-prod');
-    row('orders ca', 'A word can also match the type, group, subscription or location: ca → Container App');
-    row('t:containerapp', 'Filter on type (label or Microsoft.App/containerApps)');
-    row('g:rg-orders', 'Filter on resource group (also rg:)');
-    row('s:prod', 'Filter on subscription name or ID (also sub:)');
-    row('l:westeurope', 'Filter on location (also loc:)');
+    row('orders ca prod', 'A word can also match the type, group, subscription, location or environment: ca → Container App');
+    for (const p of PREFIXES.filter((x) => !x.entra)) row(p.example, p.text + also(p));
     row("'exact  ^start  end$", 'Exact substring, starts with, ends with');
     row('!test  !t:disk', 'Exclude matches');
+    row(':', 'List all prefixes. Filters can be combined: t:keyvault s:prod e:prod');
     if (this.settings.entra) {
-      section('Entra ID');
+      section('Search Entra ID (live, one prefix for each query)');
+      for (const p of PREFIXES.filter((x) => x.entra)) row(p.example, p.text + also(p));
+      row('jane@contoso.com', 'Text with @ searches users by email');
       row('<GUID>', 'Paste an app (client) ID or an object ID: app registrations, enterprise apps, users, groups');
-      row('app: payments', 'App registrations and enterprise apps by name. Also sp:, user:, and entra: for all kinds');
       row('Tab', 'On an Entra row: facts (secret end dates, owners), pages, copy IDs, Azure role assignments');
+      row('Tab → Managed identity', 'On an Azure resource: its identities, then Enter looks one up');
+      if (!this.graphKinds().length) row('Settings', 'Without the Entra permissions, a GUID gives portal links only. Select them on the settings page');
     }
     section('Say what you want');
     row('logs payments api', 'Log lines of the resource (results here if Log Analytics access is on)');

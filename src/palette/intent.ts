@@ -126,7 +126,7 @@ export function findTime(text: string): { timespan: string; label: string } | nu
 
 /**
  * Finds an intent in a query. Returns null if the query has no verb, or no words
- * are left to find a resource with. Filters (t:, g:, s:, l:) and quoted or
+ * are left to find a resource with. Filters (t:, rg:, s:, l:) and quoted or
  * negated terms are kept in `rest` for the normal search.
  */
 export function parseIntent(q: string): Intent | null {

@@ -20,7 +20,7 @@ It has no telemetry. See the [privacy policy](PRIVACY.md).
 | `orders api`     | Fuzzy match. All words must match.                                                            |
 | `orders ca`      | A word can also match the type, group, subscription or location at word starts (`ca` → Container App). |
 | `t:containerapp` | Type filter: the friendly label or the ARM type (`t:microsoft.app/containerapps`). Also `type:`. |
-| `g:rg-orders`    | Resource group filter. Also `rg:`, `group:`.                                                  |
+| `rg:orders`      | Resource group filter. Also `resourcegroup:`. (`group:` searches Entra groups.)               |
 | `s:prod`         | Subscription filter (name or ID). Also `sub:`.                                                |
 | `l:westeurope`   | Location filter. Also `loc:`.                                                                 |
 | `n:api`          | Name only.                                                                                    |
@@ -29,6 +29,21 @@ It has no telemetry. See the [privacy policy](PRIVACY.md).
 | `'exact`         | Exact substring.                                                                              |
 | `^start` `end$`  | Starts with, ends with. `^x$` is equal to.                                                    |
 | `!test` `!t:disk`| Exclude.                                                                                      |
+| `:`              | List all prefixes, with the Entra prefixes that need a permission.                            |
+
+The rule: a short prefix filters the local index of Azure resources, and filters can be combined (`t:keyvault s:prod e:prod`). A word prefix searches Entra ID live, one prefix for each query:
+
+| Query              | Meaning                                                                       |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `user: jane`       | Users by name or email. Also `users:`.                                        |
+| `jane@contoso.com` | Text with `@` searches users by email.                                        |
+| `group: sql admins`| Groups by name. Also `groups:`.                                               |
+| `app: payments`    | App registrations and enterprise apps. Also `apps:`.                          |
+| `sp: id-orders`    | Enterprise apps and managed identities.                                       |
+| `entra: payments`  | All Entra kinds. Also `aad:`.                                                 |
+| a GUID             | An app (client) ID or an object ID: the matching Entra objects.               |
+
+A word that starts a prefix (`gro`, `rg`, `type`) shows the prefix as a row after the first results. Enter types it. `?` shows all of this in the palette.
 
 Recently opened resources rank higher. With an empty query, the palette shows the resource of the current
 page (with its main actions) and your recent resources.

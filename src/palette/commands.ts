@@ -119,20 +119,20 @@ export function resourceActions(env: Env, item: SearchItem): Command[] {
     actions.push({
       id: 'filter-in-rg',
       title: `Search in this resource group`,
-      subtitle: `g:^${item.name}$`,
+      subtitle: `rg:^${item.name}$`,
       badge: '⌕',
       closes: false,
-      run: () => env.setQuery(`g:^${quoteValue(item.name)}$ `),
+      run: () => env.setQuery(`rg:^${quoteValue(item.name)}$ `),
     });
   } else if (!isSub) {
     actions.push(
       {
         id: 'filter-rg',
         title: `Search in resource group: ${item.rg}`,
-        subtitle: `g:^${item.rg}$`,
+        subtitle: `rg:^${item.rg}$`,
         badge: '⌕',
         closes: false,
-        run: () => env.setQuery(`g:^${quoteValue(item.rg)}$ `),
+        run: () => env.setQuery(`rg:^${quoteValue(item.rg)}$ `),
       },
       {
         id: 'filter-type',

@@ -5,7 +5,7 @@
  *   foo        fuzzy match (fzf style). Matches the name, or the type, resource
  *              group, subscription or location at word starts ("ca" -> "Container App").
  *   t:foo      filter on type          (also type:)
- *   g:foo      filter on resource group (also rg:, group:)
+ *   rg:foo     filter on resource group (also resourcegroup:). group: is Entra groups.
  *   s:foo      filter on subscription  (also sub:)
  *   l:foo      filter on location      (also loc:)
  *   n:foo      filter on name only     (also name:)
@@ -79,7 +79,7 @@ export interface SearchResult {
 
 const FIELD_ALIASES: Record<string, Field> = {
   t: 'type', type: 'type',
-  g: 'rg', rg: 'rg', group: 'rg',
+  rg: 'rg', resourcegroup: 'rg',
   s: 'sub', sub: 'sub', subscription: 'sub',
   l: 'loc', loc: 'loc', location: 'loc',
   n: 'name', name: 'name',

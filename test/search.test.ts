@@ -86,7 +86,7 @@ test('short type filters match at word starts only', () => {
 test('subscription, group and location filters', () => {
   assert.deepEqual(names('orders s:dev').sort(), ['kv-orders-dev@rg-orders-dev', 'orders-api@rg-orders-dev']);
   assert.deepEqual(names('api l:westeu'), ['orders-api@rg-orders-dev']);
-  assert.deepEqual(names('g:^rg-orders$').sort(), ['orders-api@rg-orders', 'orders-db@rg-orders', 'stordersprod001@rg-orders']);
+  assert.deepEqual(names('rg:^rg-orders$').sort(), ['orders-api@rg-orders', 'orders-db@rg-orders', 'stordersprod001@rg-orders']);
 });
 
 test('negation', () => {

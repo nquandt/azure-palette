@@ -50,7 +50,7 @@ export async function mockEntraSearch(ctx: MockCtx, q: string, kinds: EntraKind[
   ctx.log(`GRAPH search "${q}" in ${kinds.join(',')}`);
   await new Promise((r) => setTimeout(r, 350));
   const words = q.toLowerCase().split(/\s+/);
-  return DIRECTORY.filter((o) => kinds.includes(o.kind) && words.every((w) => o.name.toLowerCase().includes(w)));
+  return DIRECTORY.filter((o) => kinds.includes(o.kind) && words.every((w) => `${o.name} ${o.kind === 'user' ? o.detail ?? '' : ''}`.toLowerCase().includes(w)));
 }
 
 export async function mockEntraDetails(ctx: MockCtx, o: Pick<EntraObject, 'kind' | 'id' | 'appId'>): Promise<EntraDetails> {

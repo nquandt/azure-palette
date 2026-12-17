@@ -186,14 +186,16 @@ export function searchText(q: string): string {
 }
 
 /**
- * "entra:", "app:", "sp:", "user:" at the start of a query: search Entra by name.
- * "group:" stays the resource group filter of the search; "entra:" finds groups.
+ * "entra:", "app:", "sp:", "user:", "group:" at the start of a query: search Entra by name.
+ * (rg: is the resource group filter.) One word with an @ is an email: search users.
  */
 export function entraPrefix(q: string): { kinds?: EntraKind[]; text: string } | undefined {
-  const m = /^\s*(entra|aad|app|apps|sp|user|users)\s*:\s*(.*)$/i.exec(q);
+  const mail = /^\s*([^\s:'!^$]*@[^\s:]*)\s*$/.exec(q);
+  if (mail && mail[1]!.replace('@', '').length) return { kinds: ['user'], text: mail[1]! };
+  const m = /^\s*(entra|aad|app|apps|sp|user|users|group|groups)\s*:\s*(.*)$/i.exec(q);
   if (!m) return undefined;
   const k = m[1]!.toLowerCase();
-  const kinds: EntraKind[] | undefined = k.startsWith('app') ? ['app', 'sp'] : k === 'sp' ? ['sp'] : k.startsWith('user') ? ['user'] : undefined;
+  const kinds: EntraKind[] | undefined = k.startsWith('app') ? ['app', 'sp'] : k === 'sp' ? ['sp'] : k.startsWith('user') ? ['user'] : k.startsWith('group') ? ['group'] : undefined;
   return { ...(kinds ? { kinds } : {}), text: m[2]!.trim() };
 }
 

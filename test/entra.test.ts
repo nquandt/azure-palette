@@ -61,13 +61,18 @@ test('guidLinks: one link for each kind', () => {
   assert.deepEqual(guidLinks(G).map((l) => l.kind), ['app', 'sp', 'user', 'group']);
 });
 
-test('entraPrefix: app:, sp:, user:, entra:; group: stays the resource group filter', () => {
+test('entraPrefix: app:, sp:, user:, group:, entra:, and an email; rg: is the resource group filter', () => {
   assert.deepEqual(entraPrefix('app: payments'), { kinds: ['app', 'sp'], text: 'payments' });
   assert.deepEqual(entraPrefix('user:jane'), { kinds: ['user'], text: 'jane' });
   assert.deepEqual(entraPrefix('entra: sql admins'), { text: 'sql admins' });
-  assert.equal(entraPrefix('group: rg-orders'), undefined);
+  assert.deepEqual(entraPrefix('group: sql admins'), { kinds: ['group'], text: 'sql admins' });
+  assert.deepEqual(entraPrefix('jane.d@'), { kinds: ['user'], text: 'jane.d@' });
+  assert.deepEqual(entraPrefix(' jane@contoso.com '), { kinds: ['user'], text: 'jane@contoso.com' });
+  assert.equal(entraPrefix('@'), undefined);
+  assert.equal(entraPrefix('rg:orders'), undefined);
   assert.equal(entraPrefix('orders api'), undefined);
-  assert.equal(parseQuery('group:rg-orders')[0]!.field, 'rg');
+  assert.equal(parseQuery('rg:rg-orders')[0]!.field, 'rg');
+  assert.equal(parseQuery('group:rg-orders')[0]!.field, undefined);
 });
 
 test('searchText: only safe characters go in the quoted $search', () => {
@@ -104,4 +109,16 @@ test('the Entra admin center is a palette host; other Microsoft hosts are not', 
   const ID = 'abcdefghijklmnopabcdefghijklmnop';
   const tab = { url: 'https://entra.microsoft.com/#home' } as chrome.tabs.Tab;
   assert.ok(trustedSender('entra/lookup', { id: ID, frameId: 0, url: tab.url, tab }, ID, `chrome-extension://${ID}/`));
+});
+
+test('prefixHints: a word that starts a prefix', async () => {
+  const { prefixHints } = await import('../src/palette/prefixes.ts');
+  const p = (q: string) => prefixHints(q).map((x) => x.prefix);
+  assert.deepEqual(p('gro'), ['group:']);
+  assert.deepEqual(p('rg'), ['rg:']);
+  assert.deepEqual(p('sub'), ['s:']);
+  assert.deepEqual(p('us'), []); // two letters: only a full word
+  assert.deepEqual(p('use'), ['user:']);
+  assert.deepEqual(p('orders api'), []);
+  assert.deepEqual(p('rg:x'), []);
 });

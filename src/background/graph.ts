@@ -134,7 +134,7 @@ export function searchEntra(q: string, only?: EntraKind[]): Promise<EntraObject[
     const term = (prop: string) => `"${prop}:${text}"`;
     const results = await Promise.all(
       kinds.map((k) => {
-        const search = k === 'user' ? `${term('displayName')} OR ${term('userPrincipalName')}` : term('displayName');
+        const search = k === 'user' ? `${term('displayName')} OR ${term('userPrincipalName')} OR ${term('mail')}` : term('displayName');
         return get(`${SET[k]}?$search=${encodeURIComponent(search)}&$select=${SELECT[k]}&$top=5`, { ConsistencyLevel: 'eventual' })
           .then((j) => ((j?.value as Json[] | undefined) ?? []).map((v) => toObject(k, v)))
           .catch(() => []);
