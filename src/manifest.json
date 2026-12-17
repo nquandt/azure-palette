@@ -4,7 +4,7 @@
   "short_name": "Palette for Azure",
   "version": "0.1.0",
   "description": "A fast command palette for the Azure portal. Finds any resource from a local Azure Resource Graph index.",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAr35XbGlAmKnjk4CYDr/ZaSSk3fQ4A1rygr8ZyF5rff3nHTYN8RpOC2ZFUX5TmExPYOVd6dwGEE6sfVvpfRJC3fBaGV2zqu70LwQfXttV8gSHCi9opttkwQ66JeV16wpnVv90yULlag54c/cx+zeOL0VXXuH4jIC1HxZYE7DHX3srKrYZW3i5Kx5nWspVUC3f3zlr1XYSgzrB3crw+betN50AOox/cpxoQq4BoKjrFaAzR9Fqj2iEVK2G0IKzPDfJq+JnM42nOsCyFBFIQhLpIqawTfvGSuGPuwpEsXYooiLXthKm/my3s5m9I5Y26VhidLM37AgKQfAJLQ7YGtF2vQIDAQAB",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu04u5prFgnDGNsoro8aDfq7Qseyh84JUsEQONJtREbjZ0Nxb4WjzHyIlRjvttrv22JQiqA1xMjH/aWH5EA78KWwDegEoY/r4i+wHXBNQ2TrLCxKVsrfiGyxErfoSY36LsWgkAAp10gslMhVESr07aaM/SitzoHHEwWLgk12tOdd8t5q/oBRnPSBdaWf8ESY6W4f1qKaKLpxq6jvPOyvwWlwmMQM0XDxdhvpEUCEl2DUlTQng99iHaEavMgQeHNV+XsQcFLP1hZlr1Dys5ib1mHSlp0Q+xx46BhfcR2TVc+TAobHeIK4fe1H899rHAi4AI12d66B4EwNmLRDwkbRXtQIDAQAB",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon16.png",

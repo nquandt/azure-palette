@@ -83,9 +83,9 @@ npm run build:all      # both
 **This Firefox** → **Load Temporary Add-on** and select `dist-firefox/manifest.json`. The browser shortcut in
 Firefox is `Alt+Shift+K`, because `Ctrl+Shift+K` opens the Web Console. `Ctrl+K` in the portal is the same.
 
-The manifest has a fixed public `key`, so the extension ID is always `akllgbadkhbmopofjbgjobnfpnkafbjm` and the
-redirect URI does not change. (The private key is not necessary for unpacked use. The Chrome Web Store gives its
-own key.)
+The manifest has the Chrome Web Store's public `key`, so an unpacked build has the same extension ID as the store
+version, `ognpobhfkofcebffelcfkljmbefneneb`, and one redirect URI works for both. (The private key is not necessary
+for unpacked use. `npm run package` removes the `key` from the store zip.)
 
 ### 3. Make an app registration (bring your own)
 
@@ -94,9 +94,9 @@ It needs no client secret.
 
 1. Microsoft Entra ID → **App registrations** → **New registration**.
 2. Redirect URI: platform **Single-page application (SPA)**. Each browser has its own URI. The settings page shows the URI for the current browser. Add one for each browser you use:
-   - Chrome / Edge (unpacked): `https://akllgbadkhbmopofjbgjobnfpnkafbjm.chromiumapp.org/`
+   - Chrome (Chrome Web Store or unpacked): `https://ognpobhfkofcebffelcfkljmbefneneb.chromiumapp.org/`
    - Firefox: `https://4eb5b13319fa9ec1712a78f2dadc0693a7ae93fc.extensions.allizom.org/`
-   - Store builds get other IDs, so they need their own URIs.
+   - Edge Add-ons and Firefox Add-ons builds get other IDs, so they need their own URIs.
 3. Copy the **Application (client) ID** into the extension settings. Set **Tenant** to the tenant ID if you use a tenant that is not your home tenant, or if you sign in with a personal Microsoft account (the `organizations` endpoint does not accept personal accounts).
 4. On first sign-in, consent to `Azure Service Management / user_impersonation`. If your organization blocks user consent, an admin must grant it.
 
