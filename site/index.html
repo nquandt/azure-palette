@@ -31,7 +31,8 @@
 
   <main>
     <section class="hero">
-      <div class="wrap">
+      <div class="wrap hero-grid">
+        <div class="hero-text">
         <h1>A command palette for the Azure portal</h1>
         <p class="lead">Palette for Azure is a browser extension. Press <kbd>Ctrl</kbd>+<kbd>K</kbd> in the portal to find any resource from a local index, then open it or act on it from the keyboard.</p>
 
@@ -53,10 +54,10 @@
           <a href="https://github.com/nquandt/azure-palette/releases">Download from GitHub Releases</a>
           <a href="https://github.com/nquandt/azure-palette">Source code</a>
         </div>
-
-        <div class="film">
-          <video src="media/demo.mp4" poster="media/clips/search.jpg" muted loop playsinline preload="metadata" width="1280" height="800"
-            aria-label="The palette in the Azure portal: search, filters, actions and cards"></video>
+        </div>
+        <div class="clipbox">
+          <video class="clip" src="media/clips/search.mp4" poster="media/clips/search.jpg" muted loop playsinline preload="metadata" width="1520" height="1280"
+            aria-label="The palette finds ca-orders-api-prod, then front-door-prod from the initials fdp"></video>
         </div>
       </div>
     </section>
@@ -65,41 +66,36 @@
       <div class="wrap cap">
         <div>
           <h2>Search by name, initials, type or environment</h2>
-          <p class="intro">Type a few letters. Initials match the starts of words. A word also matches the type, the group, the subscription, the region, the environment and the tag values. A warm search of 100,000 resources takes about 20 to 30 ms.</p>
-          <p class="how"><span class="kb-only">Click</span><span class="touch-only">Tap</span> a query to run it in the palette on this page.</p>
+          <p class="intro">Type a few letters. Initials match the starts of words. A word also matches the type, the group, the subscription, the region, the environment and the tag values.</p>
+          <p class="hint"><span class="kb-only">Click</span><span class="touch-only">Tap</span> a query to run it in the palette on this page.</p>
           <ul class="ref">
             <li><button class="q" data-try="fdp">fdp</button><span>Initials: finds front-door-prod.</span></li>
             <li><button class="q" data-try="orders api prod">orders api prod</button><span>All the words must match, in any field.</span></li>
             <li><button class="q" data-try="orders ca">orders ca</button><span>ca matches the type Container App.</span></li>
             <li><button class="q" data-try="billing production">billing production</button><span>production, prod, prd and live are one environment.</span></li>
-            <li><button class="q" data-try="database">database</button><span>Finds SQL, Cosmos DB, PostgreSQL and MySQL.</span></li>
-            <li><button class="q" data-try="secrets payments">secrets payments</button><span>secrets finds key vaults.</span></li>
-            <li><button class="q" data-try="storage accounts">storage accounts</button><span>A type name also lists the portal page for that type.</span></li>
           </ul>
-        </div>
-        <div class="clipbox">
-          <video class="clip" src="media/clips/search.mp4" poster="media/clips/search.jpg" muted loop playsinline preload="none" width="1280" height="800" aria-label="The palette finds ca-orders-api-prod, then front-door-prod from the initials fdp"></video>
-        </div>
-      </div>
-    </section>
-
-    <section class="part" id="filters">
-      <div class="wrap cap">
-        <div>
-          <h2>Filter with short prefixes</h2>
-          <p class="intro">A prefix filters the local index. You can combine them. Put <code>!</code> before a word or a filter to exclude it. Type <code>:</code> to see all the prefixes.</p>
+          <h3 class="sub" id="filters">Filter with short prefixes</h3>
+          <p class="intro">Combine prefixes. Put <code>!</code> before a word or a filter to exclude it.</p>
           <ul class="ref">
-            <li><button class="q" data-try="t:keyvault e:prod">t:keyvault e:prod</button><span>Type and environment. t: takes the friendly label or the ARM type.</span></li>
-            <li><button class="q" data-try="rg:orders !t:storage">rg:orders !t:storage</button><span>A resource group, without storage accounts. s: filters by subscription.</span></li>
-            <li><button class="q" data-try="e:prod t:containerapp">e:prod t:containerapp</button><span>The environment comes from tags, then from names like orders-api-p.</span></li>
-            <li><button class="q" data-try="billing prd">billing prd</button><span>prd is the same environment as prod.</span></li>
-            <li><button class="q" data-try="tag:owner=payments">tag:owner=payments</button><span>The tag owner has a value that contains payments.</span></li>
-            <li><button class="q" data-try="^kv- prod$">^kv- prod$</button><span>Starts with kv-, ends with prod. 'text matches exact text.</span></li>
+            <li><button class="q" data-try="t:keyvault e:prod">t:keyvault e:prod</button><span>Type and environment.</span></li>
+            <li><button class="q" data-try="rg:orders !t:storage">rg:orders !t:storage</button><span>A resource group, without storage accounts.</span></li>
+            <li><button class="q" data-try="tag:owner=payments">tag:owner=payments</button><span>The tag owner contains payments.</span></li>
             <li><button class="q" data-try=":">:</button><span>Lists all the prefixes.</span></li>
           </ul>
+          <details class="more">
+            <summary>More examples</summary>
+            <ul class="ref">
+              <li><button class="q" data-try="database">database</button><span>Finds SQL, Cosmos DB, PostgreSQL and MySQL.</span></li>
+              <li><button class="q" data-try="secrets payments">secrets payments</button><span>secrets finds key vaults.</span></li>
+              <li><button class="q" data-try="storage accounts">storage accounts</button><span>A type name also lists the portal page for that type.</span></li>
+              <li><button class="q" data-try="e:prod t:containerapp">e:prod t:containerapp</button><span>The environment comes from tags, then from names like orders-api-p.</span></li>
+              <li><button class="q" data-try="^kv- prod$">^kv- prod$</button><span>Starts with kv-, ends with prod.</span></li>
+            </ul>
+          </details>
+          <p class="how"><a href="docs/search.html">All the search syntax</a></p>
         </div>
         <div class="clipbox">
-          <video class="clip" src="media/clips/filters.mp4" poster="media/clips/filters.jpg" muted loop playsinline preload="none" width="1280" height="800" aria-label="Filters by type and environment narrow the results"></video>
+          <video class="clip" src="media/clips/filters.mp4" poster="media/clips/filters.jpg" muted loop playsinline preload="none" width="1520" height="1280" aria-label="Filters by type, environment and tag narrow the results"></video>
         </div>
       </div>
     </section>
@@ -115,10 +111,9 @@
             <li><button class="q" data-try="copy id sql-payments-prod">copy id sql-payments-prod</button><span>Copies the resource ID.</span></li>
             <li><button class="q" data-try=">">&gt;</button><span>Portal pages, refresh, settings and sign-in.</span></li>
           </ul>
-          <p class="how kb-only">In the demo, select a result and press <kbd>Tab</kbd>.</p>
         </div>
         <div class="clipbox">
-          <video class="clip" src="media/clips/actions.mp4" poster="media/clips/actions.jpg" muted loop playsinline preload="none" width="1280" height="800" aria-label="Tab shows the actions of ca-orders-api-prod"></video>
+          <video class="clip" src="media/clips/actions.mp4" poster="media/clips/actions.jpg" muted loop playsinline preload="none" width="1520" height="1280" aria-label="Tab shows the actions of ca-orders-api-prod"></video>
         </div>
       </div>
     </section>
@@ -174,7 +169,7 @@
         </div>
         <div class="clipbox-wrap">
           <div class="clipbox">
-            <video class="clip" id="card-clip" src="media/clips/query.mp4" poster="media/clips/query.jpg" muted loop playsinline preload="none" width="1280" height="800" aria-label="A card for the selected kind"></video>
+            <video class="clip" id="card-clip" src="media/clips/query.mp4" poster="media/clips/query.jpg" muted loop playsinline preload="none" width="1520" height="1280" aria-label="A card for the selected kind"></video>
           </div>
           <div class="switch" role="group" aria-label="Clip">
             <button type="button" data-clip="query" aria-pressed="true">Query</button>
@@ -200,7 +195,7 @@
           </ul>
         </div>
         <div class="clipbox">
-          <video class="clip" src="media/clips/entra.mp4" poster="media/clips/entra.jpg" muted loop playsinline preload="none" width="1280" height="800" aria-label="A user search, then a pasted client ID shows the app registration facts"></video>
+          <video class="clip" src="media/clips/entra.mp4" poster="media/clips/entra.jpg" muted loop playsinline preload="none" width="1520" height="1280" aria-label="A user search, then a pasted client ID shows the app registration facts"></video>
         </div>
       </div>
     </section>

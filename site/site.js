@@ -14,21 +14,36 @@
   });
 })();
 
-// The videos play only while they are on the screen, and not when the user asks for less motion.
+// Only one video plays: the one that is most in view. The others pause.
+// No video plays when the user asks for less motion.
 (() => {
-  const videos = document.querySelectorAll('video.clip, .film video');
+  const videos = [...document.querySelectorAll('video.clip')];
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     videos.forEach((v) => { v.controls = true; v.preload = 'none'; });
     return;
   }
+  const seen = new Map();
+  let current = null;
+  const pick = () => {
+    let best = null;
+    let bestRatio = 0.5; // At least half of the video must be on the screen.
+    for (const [v, r] of seen) if (r >= bestRatio && v.offsetParent) { best = v; bestRatio = r; }
+    if (best === current) return;
+    current?.pause();
+    current = best;
+    current?.play().catch(() => {});
+  };
   const io = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      const v = e.target;
-      if (e.isIntersecting) v.play().catch(() => {});
-      else v.pause();
-    }
-  }, { threshold: 0.4 });
+    for (const e of entries) seen.set(e.target, e.intersectionRatio);
+    pick();
+  }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
   videos.forEach((v) => io.observe(v));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) current?.pause();
+    else current?.play().catch(() => {});
+  });
+  // The Cards switcher changes the src of a video: it plays again only if it is the current one.
+  window.siteVideoIsCurrent = (v) => v === current;
 })();
 
 // The hero search field opens the live palette with the typed text.
@@ -57,7 +72,7 @@
     document.querySelectorAll('.switch [data-clip]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.clip === name)));
     player.poster = `media/clips/${name}.jpg`;
     player.src = `media/clips/${name}.mp4`;
-    if (!player.controls) player.play().catch(() => {});
+    if (!player.controls && window.siteVideoIsCurrent?.(player)) player.play().catch(() => {});
   };
   document.querySelectorAll('.switch [data-clip], .group[data-clip]').forEach((el) => {
     el.addEventListener('click', (e) => {

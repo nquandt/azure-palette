@@ -15,8 +15,10 @@ const argv = process.argv.slice(2);
 const shots = argv.includes('--shots');
 const headed = argv.includes('--headed');
 const only = argv.filter((a) => !a.startsWith('--'));
-const W = 1280;
-const H = 800;
+const W = 760; // CSS px: the palette is at most 720 px wide, so it fills the frame.
+const DPR = 2; // Recorded at 2x, so the text stays sharp when the page shows the clip large.
+// The headless screencast sends frames at CSS size, so the window is W*DPR wide and the stage has CSS zoom DPR.
+const H = 640;
 const MEDIA = 'site/media';
 const CLIPS = `${MEDIA}/clips`;
 const TMP = '.demo-frames';
@@ -147,7 +149,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/demo/stage.html`;
 
 const browser = await chromium.launch({ channel: 'chrome', headless: !headed });
-const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, colorScheme: 'dark' });
+const context = await browser.newContext({ viewport: { width: W * DPR, height: H * DPR }, deviceScaleFactor: 1, colorScheme: 'dark' });
 await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
 const page = await context.newPage();
 page.on('pageerror', (e) => console.error('page error:', e.message));
@@ -190,7 +192,7 @@ async function startScreencast() {
     frames.push({ data: f.data, t: f.metadata.timestamp });
     cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
   });
-  await cdp.send('Page.startScreencast', { format: 'png', maxWidth: W, maxHeight: H, everyNthFrame: 1 });
+  await cdp.send('Page.startScreencast', { format: 'png', maxWidth: W * DPR, maxHeight: H * DPR, everyNthFrame: 1 });
   return async () => {
     await cdp.send('Page.stopScreencast');
     await cdp.detach();
@@ -226,6 +228,7 @@ mkdirSync(shots ? SHOTS : CLIPS, { recursive: true });
 const run = SCENES.filter((s) => !only.length || only.includes(s.name));
 for (const scene of run) {
   await page.goto(url);
+  await page.addStyleTag({ content: `html { zoom: ${DPR}; }` });
   await page.waitForFunction(() => window.palette && window.stage);
   await page.evaluate(() => window.palette.preload());
   await wait(300);
@@ -251,7 +254,7 @@ if (!shots) {
   join2(all.filter((s) => s.gif), `${CLIPS}/gif.txt`);
   ffmpeg(['-f', 'concat', '-safe', '0', '-i', `${CLIPS}/all.txt`, '-c', 'copy', '-movflags', '+faststart', `${MEDIA}/demo.mp4`]);
   // The GIF: 960 px wide, 12 fps, one palette for the whole GIF.
-  const vf = 'fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle';
+  const vf = 'fps=12,scale=760:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle';
   ffmpeg(['-f', 'concat', '-safe', '0', '-i', `${CLIPS}/gif.txt`, '-vf', vf, `${MEDIA}/demo.gif`]);
   rmSync(`${CLIPS}/all.txt`);
   rmSync(`${CLIPS}/gif.txt`);

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Palette for Azure: demo stage</title>
   <!-- The page that scripts/record-demo.mjs records: a blurred portal, a caption and the keys
-       that were pressed. Open it in a 1280x800 window and press Ctrl+K. -->
+       that were pressed. Open it in a 760x640 window and press Ctrl+K. -->
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; }
     body {
@@ -30,22 +30,22 @@
     .rows i b:first-child { height: 22px; border-radius: 5px; background: var(--c, #3a7d44); }
 
     #caption {
-      position: fixed; z-index: 2147483647; top: 30px; left: 0; right: 0; text-align: center;
-      font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+      position: fixed; z-index: 2147483647; top: 18px; left: 0; right: 0; text-align: center;
+      font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
       transition: opacity 250ms ease;
     }
     #caption.out { opacity: 0; }
     #keys {
-      position: fixed; z-index: 2147483647; bottom: 44px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px;
+      position: fixed; z-index: 2147483647; bottom: 20px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px;
       transition: opacity 300ms ease; opacity: 0;
     }
     #keys.on { opacity: 1; }
     #keys kbd {
-      font: 600 22px 'Segoe UI', system-ui, sans-serif; color: #fff; background: rgba(40, 40, 40, 0.92);
-      border: 1px solid #6a6a6a; border-bottom-width: 3px; border-radius: 10px; padding: 8px 18px; min-width: 30px; text-align: center;
+      font: 600 17px 'Segoe UI', system-ui, sans-serif; color: #fff; background: rgba(40, 40, 40, 0.92);
+      border: 1px solid #6a6a6a; border-bottom-width: 3px; border-radius: 10px; padding: 5px 13px; min-width: 24px; text-align: center;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
-    #keys span { color: #ccc; font-size: 22px; align-self: center; }
+    #keys span { color: #ccc; font-size: 17px; align-self: center; }
   </style>
 </head>
 <body class="fxs-theme-dark fxs-mode-dark" data-harness="logs=granted">

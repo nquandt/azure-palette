@@ -48,7 +48,7 @@ kbd {
   color: var(--text); background: #252423; border: 1px solid #535251; border-bottom-width: 2px; border-radius: 4px;
   white-space: nowrap; vertical-align: 1px;
 }
-.wrap { max-width: 1160px; margin: 0 auto; padding: 0 var(--gutter); }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 var(--gutter); }
 .measure { max-width: 66ch; }
 .muted { color: var(--muted); }
 
@@ -87,8 +87,10 @@ nav.links a[aria-current] { color: #fff; box-shadow: inset 0 -2px var(--brand); 
 .btn.primary:hover { background: #1a86e0; }
 
 /* Hero */
-.hero { padding: 56px 0 0; }
-.hero h1 { font-size: clamp(34px, 5.4vw, 52px); margin: 0 0 16px; max-width: 18ch; }
+.hero { padding: 48px 0 0; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; }
+@media (max-width: 980px) { .hero-grid { grid-template-columns: 1fr; gap: 32px; } }
+.hero h1 { font-size: clamp(34px, 4.6vw, 50px); margin: 0 0 16px; max-width: 16ch; }
 .hero .lead { font-size: 19px; color: var(--text-2); max-width: 60ch; margin: 0 0 28px; }
 
 /* The search field: drawn like the palette input. It opens the live palette. */
@@ -110,17 +112,18 @@ nav.links a[aria-current] { color: #fff; box-shadow: inset 0 -2px var(--brand); 
 .install { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 28px 0 0; }
 .install a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; }
 
-.film { margin: 48px 0 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #0f0f0e; }
-.film video { display: block; width: 100%; height: auto; }
 
 /* Sections */
-section.part { padding: 88px 0 8px; }
+section.part { padding: 64px 0 0; }
 section.part h2 { font-size: clamp(30px, 3.6vw, 40px); margin: 0 0 14px; max-width: 24ch; }
-section.part .intro { color: var(--text-2); max-width: 64ch; margin: 0 0 32px; }
-.how { color: var(--muted); font-size: 15px; margin: 40px 0 0; }
+section.part .intro { color: var(--text-2); max-width: 64ch; margin: 0 0 16px; }
+section.part h3.sub { font-size: 22px; margin: 36px 0 6px; scroll-margin-top: 72px; }
+.hint { color: var(--muted); font-size: 15px; margin: 0 0 8px; }
+.how { font-size: 15px; margin: 20px 0 0; }
+.how a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* A capability: text and query rows next to its clip. */
-.cap { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 48px; align-items: start; }
+.cap { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 10fr); gap: 40px; align-items: start; }
 .cap .clipbox { position: sticky; top: 80px; }
 @media (max-width: 900px) {
   .cap { grid-template-columns: 1fr; gap: 24px; }
@@ -129,12 +132,14 @@ section.part .intro { color: var(--text-2); max-width: 64ch; margin: 0 0 32px; }
 
 /* Reference rows: a query that opens the live palette, and what it does. */
 ul.ref { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-2); }
-ul.ref li { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 4px 20px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line-2); }
-ul.ref li > span { color: var(--text-2); font-size: 16px; padding: 10px 0; }
-@media (max-width: 640px) {
-  ul.ref li { grid-template-columns: 1fr; gap: 0; padding: 8px 0 10px; }
-  ul.ref li > span { padding: 0 0 0 8px; }
-}
+/* The query is above its effect: the text column is narrow next to the clip. */
+ul.ref li { display: grid; grid-template-columns: 1fr; padding: 2px 0 8px; border-bottom: 1px solid var(--line-2); }
+ul.ref li > span { color: var(--text-2); font-size: 15px; padding: 0 0 0 8px; }
+
+details.more { margin: 12px 0 0; }
+details.more summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--brand-text); font-size: 15px; }
+details.more summary:hover { color: #9ccff8; }
+details.more[open] summary { margin-bottom: 4px; }
 button.q {
   display: inline-flex; align-items: center; justify-self: start; min-height: 44px; max-width: 100%; padding: 6px 8px; margin: 0;
   background: transparent; border: 0; border-radius: 4px; cursor: pointer; text-align: left;
@@ -144,7 +149,7 @@ button.q:hover { background: #252423; color: #9ccff8; text-decoration: underline
 button.q:active { background: #323130; }
 
 /* A group inside a section, such as one card. */
-.group { margin: 0 0 32px; }
+.group { margin: 0 0 24px; }
 .group h3 { font-size: 20px; margin: 0 0 4px; }
 .group p { color: var(--text-2); font-size: 16px; margin: 0 0 10px; }
 
@@ -168,12 +173,12 @@ dl.facts dd { margin: 0; color: var(--text-2); }
 
 /* Clips: the recorded scenes (npm run demo:record). */
 .clipbox { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #0f0f0e; }
-.clipbox video, .film video { display: block; width: 100%; height: auto; }
-/* On a narrow screen, show only the middle of the frame (the palette), so its text is larger. */
-@media (max-width: 720px) {
-  .clipbox, .cap .clipbox, .film { position: relative; }
-  .clipbox::before, .film::before { content: ""; display: block; padding-top: 81.58%; }
-  .clipbox video, .film video { position: absolute; top: 0; left: -34.21%; width: 168.42%; max-width: none; }
+.clipbox video { display: block; width: 100%; height: auto; }
+/* The clips are recorded at 760x640 CSS px (2x). On a phone they use the full screen width. */
+/* On a phone a clip is too small to read: the sections show only their queries, which open the live palette. */
+@media (max-width: 640px) {
+  .cap .clipbox, .cap > .clipbox-wrap { display: none; }
+  .clipbox { margin-left: calc(-1 * var(--gutter)); margin-right: calc(-1 * var(--gutter)); border-radius: 0; border-left: 0; border-right: 0; }
 }
 
 /* Inline "try" buttons in the docs: a query that opens the live palette. */
@@ -183,7 +188,9 @@ button.try {
   overflow-wrap: anywhere; text-align: left;
 }
 button.try:hover { color: #9ccff8; text-decoration-style: solid; }
-td button.try.run { font: 600 14px var(--sans); text-decoration: none; min-height: 44px; margin: -12px 0; padding: 12px 8px; }
+td button.try.run { font: 600 14px var(--sans); text-decoration: none; min-height: 44px; margin: -12px 0; padding: 12px 8px; white-space: nowrap; }
+/* The cell of a Run button is only as wide as the button. */
+td:has(> button.try.run:only-child) { width: 1%; white-space: nowrap; padding-right: 0; text-align: right; }
 td button.try.run:hover { text-decoration: underline; }
 
 /* Tables */
@@ -195,7 +202,7 @@ td { color: var(--text-2); }
 td:first-child { min-width: 9em; }
 
 /* Docs pages */
-.docs { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 56px; padding-top: 48px; padding-bottom: 88px; }
+.docs { max-width: 1160px; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 56px; padding-top: 48px; padding-bottom: 88px; }
 .docs aside { position: sticky; top: 80px; align-self: start; font-size: 15px; }
 .docs aside a { display: block; color: var(--text-2); padding: 5px 0; text-decoration: none; }
 .docs aside a:hover { color: #fff; text-decoration: underline; }
@@ -220,7 +227,7 @@ td:first-child { min-width: 9em; }
 }
 
 /* Footer */
-footer { margin-top: 96px; border-top: 1px solid var(--line-2); padding: 28px 0 40px; color: var(--muted); font-size: 15px; }
+footer { margin-top: 72px; border-top: 1px solid var(--line-2); padding: 28px 0 40px; color: var(--muted); font-size: 15px; }
 .docs + footer { margin-top: 0; }
 footer .wrap { display: flex; gap: 4px 24px; flex-wrap: wrap; align-items: center; }
 footer .wrap span { margin-right: auto; max-width: 62ch; padding: 10px 0; }
