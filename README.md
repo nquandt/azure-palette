@@ -7,7 +7,7 @@ with fzf-style fuzzy search.
 Palette for Azure is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.
 It has no telemetry. See the [privacy policy](PRIVACY.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
-- **Open:** `Ctrl+Shift+K` (`⌘⇧K` on macOS) anywhere in the browser, or `Ctrl+K` / `⌘K` in the portal.
+- **Open:** `Ctrl+K` (`⌘K` on macOS) in the Azure portal or the Entra admin center. If a page field uses `Ctrl+K` itself, use `Ctrl+Shift+K` (`⌘⇧K` on macOS, `Alt+Shift+K` in Firefox) or the toolbar button.
 - **Search:** type a few letters of the name. Initials work (`fdp` → `front-door-prod`).
 - **Act:** `Enter` opens the resource. `Ctrl+Enter` opens it in the other target (new tab or this tab). `Tab` shows the actions (IAM, activity log, tags, locks, resource group, copy ID…).
 - **Commands:** type `>` for portal pages, "browse all" for each resource type in the index, refresh, settings, and sign-in.
