@@ -15,7 +15,8 @@
 })();
 
 // Only one video plays: of the videos that are at least half on the screen, the one nearest
-// to the middle of the screen. The others pause. No video plays when the user asks for less motion.
+// to the middle of the screen. The others pause. No video plays while the live palette is open,
+// or when the user asks for less motion.
 (() => {
   const videos = [...document.querySelectorAll('video.clip')];
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -24,7 +25,13 @@
   }
   const seen = new Map();
   let current = null;
+  const paletteOpen = () => !!window.palette?.isVisible?.();
   const pick = () => {
+    if (paletteOpen() || document.hidden) {
+      current?.pause();
+      current = null;
+      return;
+    }
     const middle = innerHeight / 2;
     let best = null;
     let bestDistance = Infinity;
@@ -50,10 +57,13 @@
     pick();
   }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
   videos.forEach((v) => io.observe(v));
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) current?.pause();
-    else current?.play().catch(() => {});
-  });
+  document.addEventListener('visibilitychange', pick);
+  // The palette sends no event when it opens or closes, so the page checks it.
+  let wasOpen = false;
+  setInterval(() => {
+    const open = paletteOpen();
+    if (open !== wasOpen) { wasOpen = open; pick(); }
+  }, 250);
   // The Cards switcher changes the src of a video: it plays again only if it is the current one.
   window.siteVideoIsCurrent = (v) => v === current;
 })();
