@@ -54,11 +54,13 @@ for (const [n, rg] of [['billing-api-p', 'rg-billing-p'], ['billing-api-d', 'rg-
 for (const [type, n] of [['Microsoft.Cdn/profiles', 'front-door-prod'], ['Microsoft.Network/frontDoors', 'frontdoorprod-legacy'], ['Microsoft.App/managedEnvironments', 'cae-shared-prod'], ['Microsoft.ContainerRegistry/registries', 'crcontososhared'], ['Microsoft.OperationalInsights/workspaces', 'log-platform-prod'], ['Microsoft.Network/virtualNetworks', 'vnet-wms-prod'], ['Microsoft.Network/virtualNetworks', 'vnet-hub-prod'], ['Microsoft.ContainerService/managedClusters', 'aks-platform-prod']] as const) {
   rows.push([`/subscriptions/${subIds[2]}/resourceGroups/rg-platform/providers/${type}/${n}`, n, type.toLowerCase(), 'rg-platform', subIds[2]!, 'eastus', '']);
 }
+// The options come from the URL, or else from <body data-harness="…"> (the docs site sets them there).
+const params = new URLSearchParams(location.search || document.body.dataset.harness || '');
 // ?tenant=caf|reverse|team|camel|legacy|random|mixed&seed=1&workloads=20&tagged=0.5:
 // a generated tenant (test/fixtures/tenant-gen.ts) in place of the Contoso data.
 // ?tenant=estate: one resource of each common type (test/fixtures/estate.ts).
 {
-  const q = new URLSearchParams(location.search);
+  const q = params;
   const style = q.get('tenant');
   if (style === 'estate') {
     rows.push(...estateRows({ prod: subIds[0]!, dev: subIds[1]! }));
@@ -79,7 +81,6 @@ const auth: AuthStatus = { signedIn: true, account: 'dev@contoso.com', tenantId:
 const listeners: Array<(w: DataChange) => void> = [];
 // ?logs=granted|needs-permission|needs-consent&ai=available|off|downloadable sets the mock capabilities.
 // ?ai=local runs the real local model from /model/ (copy the files there) and /ort/.
-const params = new URLSearchParams(location.search);
 const localAi = params.get('ai') === 'local';
 if (localAi) settings = { ...settings, ai: 'local' };
 else if (params.get('ai')) settings = { ...settings, ai: 'on-device' };
@@ -99,8 +100,10 @@ const caps: Capabilities = {
   graph: { users: params.get('graph') !== 'none', apps: !/none|users/.test(params.get('graph') ?? ''), groups: !/none|users/.test(params.get('graph') ?? '') },
 };
 const readable = (): EntraKind[] => (Object.keys(KINDS_OF) as Array<keyof typeof KINDS_OF>).flatMap((p) => (caps.graph[p] ? KINDS_OF[p] : []));
-const logEl = document.getElementById('log')!;
-const log = (s: string) => (logEl.textContent = `${s}\n${logEl.textContent}`);
+const logEl = document.getElementById('log');
+const log = (s: string) => {
+  if (logEl) logEl.textContent = `${s}\n${logEl.textContent}`;
+};
 
 const mockCtx: MockCtx = { rows, subs, log: (s) => log(s) };
 
@@ -224,16 +227,23 @@ window.addEventListener('keydown', (e) => {
     palette.open();
   }
 }, true);
-document.getElementById('open')!.addEventListener('click', () => palette.open());
-document.getElementById('theme')!.addEventListener('click', () => {
+document.getElementById('open')?.addEventListener('click', () => palette.open());
+document.getElementById('theme')?.addEventListener('click', () => {
   const dark = document.body.classList.toggle('fxs-mode-dark');
   document.body.classList.toggle('fxs-mode-light', !dark);
 });
-document.getElementById('ctx-entra')!.addEventListener('click', () => {
+document.getElementById('ctx-entra')?.addEventListener('click', () => {
   currentUrl = 'https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationMenuBlade/~/Overview/appId/6f2c9a1e-4b7d-4c3e-9a8f-1d2e3f4a5b6c';
   log(`current page: ${currentUrl}`);
 });
-document.getElementById('ctx')!.addEventListener('click', () => {
+document.getElementById('ctx')?.addEventListener('click', () => {
   currentUrl = `https://portal.azure.com/#@contoso.onmicrosoft.com/resource${rows.find((r) => r[1] === 'ca-orders-api-prod')![0]}/overview`;
   log(`current page: ${currentUrl}`);
+});
+// <button data-try="t:keyvault e:prod">: opens the palette with the query (the docs site uses it).
+document.addEventListener('click', (e) => {
+  const b = (e.target as Element | null)?.closest<HTMLElement>('[data-try]');
+  if (!b) return;
+  e.preventDefault();
+  palette.open(b.dataset.try);
 });

@@ -5,3 +5,6 @@ harness-dist/
 *.pem
 .model/
 release/
+site-dist/
+.demo-frames/
+.demo-shots/

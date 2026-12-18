@@ -4,6 +4,10 @@ A command palette for the [Azure portal](https://portal.azure.com). It downloads
 groups and subscriptions from Azure Resource Graph into a local index. Then it finds any of them in milliseconds,
 with fzf-style fuzzy search.
 
+![Palette for Azure: search, Tab actions, a Resource Graph query and a restart](site/media/demo.gif)
+
+**Docs and live demo:** https://nquandt.github.io/azure-palette/ (the real palette with mock data, in your browser).
+
 Palette for Azure is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.
 It has no telemetry. See the [privacy policy](PRIVACY.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
@@ -200,6 +204,8 @@ npm test           # search engine unit tests (node --test)
 npm run typecheck
 npm run harness    # palette with mock data at http://localhost:5178 (no extension, no Azure)
 npm run icons      # regenerate src/static/icons
+npm run site:serve # docs site with the live demo at http://localhost:5179 (site/ -> site-dist/)
+npm run demo:record   # record the demo clips, demo.mp4 and demo.gif into site/media/ (needs Chrome and ffmpeg)
 npm run eval:tenants  # search and cards in generated tenants of each naming style (docs/tenants.md)
 node scripts/gen-arm-catalog.mts <azure-rest-api-specs folder>  # refresh test/fixtures/arm-spec.json (docs/arm-catalog.md)
 ```

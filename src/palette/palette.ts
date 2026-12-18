@@ -257,7 +257,8 @@ export class Palette {
     else this.open();
   }
 
-  async open(): Promise<void> {
+  /** Opens the palette. `query` fills the input (the docs site's "try it" buttons use it). */
+  async open(query = ''): Promise<void> {
     this.mount();
     this.isOpen = true;
     this.prevFocus = this.host.document.activeElement;
@@ -268,7 +269,7 @@ export class Palette {
     this.disposeSurface();
     this.clearPreview();
     this.previewHidden = '';
-    this.input.value = '';
+    this.input.value = query;
     this.input.focus();
     const all = tips(this.settings.entra);
     this.tip = all[Math.floor(Math.random() * all.length)]!;

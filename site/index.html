@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Palette for Azure: a command palette for the Azure portal</title>
+  <meta name="description" content="Press Ctrl+K in the Azure portal. Find any resource in milliseconds, act on it from the keyboard, and query Resource Graph in plain words. Open source, no telemetry." />
+  <meta property="og:title" content="Palette for Azure" />
+  <meta property="og:description" content="A command palette for the Azure portal. Press Ctrl+K, find anything." />
+  <meta property="og:image" content="img/promo-marquee-1400x560.png" />
+  <link rel="icon" href="img/icons/icon32.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="fxs-theme-dark fxs-mode-dark" data-harness="logs=granted">
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="./"><img src="img/store-icon-128.png" alt="" /> Palette for Azure</a>
+      <nav class="links">
+        <a href="#search">Search</a>
+        <a href="#cards">Cards</a>
+        <a href="#entra">Entra ID</a>
+        <a href="docs/search.html">Syntax</a>
+        <a href="docs/setup.html">Setup</a>
+        <a href="https://github.com/nquandt/azure-palette">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <h1>Press <span>Ctrl+K</span>.<br />Find anything in Azure.</h1>
+        <p class="lead">A command palette for the Azure portal. It keeps a local index of all your resources and finds any of them in milliseconds. Then it acts on them from the keyboard.</p>
+        <div class="cta">
+          <button class="btn primary" data-try="">Try it on this page <kbd>Ctrl</kbd><kbd>K</kbd></button>
+          <a class="btn" href="docs/setup.html">Install</a>
+          <a class="btn" href="https://github.com/nquandt/azure-palette">Source on GitHub</a>
+        </div>
+        <p class="hint">This page runs the real palette with a mock Contoso tenant. Nothing goes to Azure.</p>
+        <div class="video">
+          <video src="media/demo.mp4" poster="media/clips/search.jpg" autoplay muted loop playsinline width="1280" height="800"></video>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="search">
+      <div class="wrap split">
+        <div>
+          <span class="tag">Search</span>
+          <h2>Fuzzy search that knows Azure</h2>
+          <p class="sub">Type a few letters. Initials work. A word also matches the type, the group, the subscription, the region, the environment and the tag values. A warm search of 100,000 resources takes about 20 to 30 ms.</p>
+          <div class="tries">
+            <button class="try" data-try="fdp">fdp</button>
+            <button class="try" data-try="orders api prod">orders api prod</button>
+            <button class="try" data-try="orders ca">orders ca</button>
+            <button class="try" data-try="billing production">billing production</button>
+            <button class="try" data-try="database">database</button>
+            <button class="try" data-try="secrets payments">secrets payments</button>
+            <button class="try" data-try="storage accounts">storage accounts</button>
+          </div>
+        </div>
+        <video class="clip" src="media/clips/search.mp4" poster="media/clips/search.jpg" muted loop playsinline preload="none" width="1280" height="800" aria-label="The palette finds ca-orders-api-prod, then front-door-prod from the initials fdp"></video>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="wrap">
+        <span class="tag">Filters</span>
+        <h2>Short prefixes, combined</h2>
+        <p class="sub">A short prefix filters the local index. Combine them. Put <code>!</code> before a word or a filter to exclude it. Type <code>:</code> to see all the prefixes.</p>
+        <div class="grid">
+          <div class="card"><h3>Type, group, subscription</h3><p><code>t:</code> takes the friendly label or the ARM type. <code>rg:</code> and <code>s:</code> filter by group and subscription.</p>
+            <div class="tries"><button class="try" data-try="t:keyvault e:prod">t:keyvault e:prod</button><button class="try" data-try="rg:orders !t:storage">rg:orders !t:storage</button></div></div>
+          <div class="card"><h3>Environments</h3><p><code>prod</code>, <code>prd</code>, <code>production</code> and <code>live</code> are one environment. The palette reads it from tags, then from names like <code>orders-api-p</code>.</p>
+            <div class="tries"><button class="try" data-try="e:prod t:containerapp">e:prod t:containerapp</button><button class="try" data-try="billing prd">billing prd</button></div></div>
+          <div class="card"><h3>Tags and exact text</h3><p><code>tag:owner=payments</code>, <code>'exact</code>, <code>^starts</code> and <code>ends$</code>.</p>
+            <div class="tries"><button class="try" data-try="tag:owner=payments">tag:owner=payments</button><button class="try" data-try="^kv- prod$">^kv- prod$</button><button class="try" data-try=":">:</button></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="wrap split flip">
+        <div>
+          <span class="tag">Actions</span>
+          <h2>Then act, without the mouse</h2>
+          <p class="sub"><kbd>Enter</kbd> opens the resource. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> opens it in a new tab. <kbd>Tab</kbd> shows its actions: IAM, activity log, tags, locks, the resource group, copy ID. Or type the verb first.</p>
+          <div class="tries">
+            <button class="try" data-try="iam kv-orders-prod">iam kv-orders-prod</button>
+            <button class="try" data-try="activity rg-orders-prod">activity rg-orders-prod</button>
+            <button class="try" data-try="copy id sql-payments-prod">copy id sql-payments-prod</button>
+            <button class="try" data-try=">">&gt; portal pages</button>
+          </div>
+          <p class="hint" style="color:var(--muted);font-size:14px;margin-top:16px">In the demo, select a result and press <kbd>Tab</kbd>.</p>
+        </div>
+        <video class="clip" src="media/clips/actions.mp4" poster="media/clips/actions.jpg" muted loop playsinline preload="none" width="1280" height="800" aria-label="Tab shows the actions of ca-orders-api-prod"></video>
+      </div>
+    </section>
+
+    <section class="block" id="cards">
+      <div class="wrap">
+        <span class="tag">Cards</span>
+        <h2>Type what you want. A card shows what will happen.</h2>
+        <p class="sub">Some words open a card under the input. A card reads from Azure with your sign-in. A write needs a confirm, and Azure still checks your role. No AI is necessary for any of this.</p>
+        <div class="player"><video class="clip" id="card-clip" src="media/clips/query.mp4" poster="media/clips/query.jpg" muted loop playsinline preload="none" width="1280" height="800" aria-label="The query card for count vms by location in westeurope"></video></div>
+        <div class="grid cards">
+          <div class="card selected" data-clip="query"><span class="tag">Query</span><h3>Resource Graph in plain words</h3><p>Filter chips, the KQL, the results, and Open in Resource Graph Explorer.</p>
+            <div class="tries"><button class="try" data-try="count vms by location in westeurope">count vms by location in westeurope</button><button class="try" data-try="storage accounts without owner tag">storage accounts without owner tag</button><button class="try" data-try="unattached disks">unattached disks</button></div></div>
+          <div class="card" data-clip="act"><span class="tag">Act</span><h3>Restart, start or stop</h3><p>The card shows the ARM operation and your access before you confirm.</p>
+            <div class="tries"><button class="try" data-try="restart orders api prod">restart orders api prod</button><button class="try" data-try="stop app orders web dev">stop app orders web dev</button></div></div>
+          <div class="card" data-clip="facts"><span class="tag">Facts</span><h3>Live values and metrics</h3><p>URLs, TLS versions, free subnet IPs, and Azure Monitor charts.</p>
+            <div class="tries"><button class="try" data-try="orders web prod url">orders web prod url</button><button class="try" data-try="requests per minute in the last hour for orders api prod">requests per minute … orders api prod</button><button class="try" data-try="available ips in wms subnet">available ips in wms subnet</button></div></div>
+          <div class="card" data-clip="logs"><span class="tag">Logs</span><h3>Errors and their trend</h3><p>The count, the trend from the span before, a chart, and the top messages.</p>
+            <div class="tries"><button class="try" data-try="errors payments api prod 12h">errors payments api prod 12h</button><button class="try" data-try="logs orders api prod">logs orders api prod</button></div></div>
+          <div class="card"><span class="tag">Create</span><h3>New resources, with good guesses</h3><p>Name, region, SKU and tags from the group. Copy az or Bicep.</p>
+            <div class="tries"><button class="try" data-try="create a key vault for payments prod">create a key vault for payments prod</button><button class="try" data-try="new storage account in orders prod westeurope">new storage account in orders prod</button></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="entra">
+      <div class="wrap split">
+        <div>
+          <span class="tag">Entra ID and access</span>
+          <h2>Users, groups, apps and your roles</h2>
+          <p class="sub">Search Entra ID live. Paste a GUID to find the app or object. See who has access to a resource, and your PIM roles.</p>
+          <div class="tries">
+            <button class="try" data-try="user: jane">user: jane</button>
+            <button class="try" data-try="group: sql admins">group: sql admins</button>
+            <button class="try" data-try="app: orders">app: orders</button>
+            <button class="try" data-try="6f2c9a1e-4b7d-4c3e-9a8f-1d2e3f4a5b6c">a client ID</button>
+            <button class="try" data-try="pim">pim</button>
+          </div>
+        </div>
+        <video class="clip" src="media/clips/entra.mp4" poster="media/clips/entra.jpg" muted loop playsinline preload="none" width="1280" height="800" aria-label="A user search, then a pasted client ID shows the app registration facts"></video>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="wrap grid">
+        <div>
+          <span class="tag">Private by design</span>
+          <h2>Your data stays with you</h2>
+          <ul class="checks">
+            <li>No telemetry. The palette sends nothing about your searches anywhere.</li>
+            <li>It signs in with your own app registration and calls Microsoft endpoints only.</li>
+            <li>The index stays in the browser storage of the extension.</li>
+            <li>Tokens stay in the extension origin, where page scripts cannot read them.</li>
+            <li>Secret values are never read.</li>
+            <li>Open source, MIT license.</li>
+          </ul>
+          <p><a href="https://github.com/nquandt/azure-palette/blob/main/PRIVACY.md">Privacy policy</a> · <a href="https://github.com/nquandt/azure-palette/blob/main/SECURITY.md">Security</a></p>
+        </div>
+        <div>
+          <span class="tag">For IT</span>
+          <h2>Roll it out with policy</h2>
+          <ul class="checks">
+            <li>Set <code>clientId</code> and <code>tenant</code> once. Users do nothing.</li>
+            <li>Limit the index with <code>syncSubscriptions</code>.</li>
+            <li>Share search aliases with <code>aliases</code>: <code>pmt = payments</code>.</li>
+            <li>Turn on the local model for a team with <code>ai</code>.</li>
+            <li>Chrome, Edge and Firefox. Also on <code>entra.microsoft.com</code>.</li>
+          </ul>
+          <p><a href="docs/setup.html#managed">Managed setup</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Palette for Azure is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.</span>
+      <a href="docs/search.html">Search syntax</a>
+      <a href="docs/setup.html">Setup</a>
+      <a href="https://github.com/nquandt/azure-palette">GitHub</a>
+    </div>
+  </footer>
+
+  <div id="log-panel" aria-live="polite">
+    <header>Demo log: what the palette would do <button type="button" aria-label="Close the log">×</button></header>
+    <pre id="log"></pre>
+  </div>
+  <script src="site.js"></script>
+  <script type="module" src="demo/palette.js"></script>
+</body>
+</html>

@@ -13,6 +13,9 @@
     "test": "node --test test/*.test.ts",
     "icons": "node scripts/make-icons.mjs",
     "harness": "node build.mjs --harness && node scripts/serve.mjs",
+    "site": "node scripts/build-site.mjs",
+    "site:serve": "node scripts/build-site.mjs --serve",
+    "demo:record": "node scripts/record-demo.mjs",
     "build:firefox": "node build.mjs --firefox",
     "build:all": "node build.mjs --all",
     "package": "node scripts/package.mjs",
@@ -27,6 +30,7 @@
     "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
     "typescript": "^7.0.2",
     "web-ext": "^10.10.0"
   },

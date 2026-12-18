@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Setup · Palette for Azure</title>
+  <meta name="description" content="Install Palette for Azure in Chrome, Edge or Firefox, make an app registration, and roll it out with policy." />
+  <link rel="icon" href="../img/icons/icon32.png" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body class="fxs-theme-dark fxs-mode-dark">
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="../"><img src="../img/store-icon-128.png" alt="" /> Palette for Azure</a>
+      <nav class="links">
+        <a href="search.html">Syntax</a>
+        <a href="setup.html" aria-current="page">Setup</a>
+        <a href="https://github.com/nquandt/azure-palette">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="wrap docs">
+    <aside>
+      <h4>Setup</h4>
+      <a href="#choose">Choose your setup</a>
+      <a href="#install">1. Install</a>
+      <a href="#app">2. App registration</a>
+      <a href="#signin">3. Sign in</a>
+      <a href="#subs">Subscriptions to index</a>
+      <h4>For IT</h4>
+      <a href="#managed">Managed setup</a>
+      <a href="#keys">Policy keys</a>
+      <h4>Trust</h4>
+      <a href="#privacy">Privacy and security</a>
+    </aside>
+    <article>
+      <h1>Setup</h1>
+      <p>Palette for Azure signs in with a Microsoft Entra ID app registration and calls Azure Resource Graph as you. It needs no client secret. The first index build starts after sign-in.</p>
+
+      <h2 id="choose">Choose your setup</h2>
+      <table>
+        <tr><th>Your case</th><th>Setup</th></tr>
+        <tr><td>Your company can make one app registration for all users</td><td>IT makes the app registration and sets <code>clientId</code> and <code>tenant</code> with policy. Users do nothing. See <a href="#managed">Managed setup</a>.</td></tr>
+        <tr><td>You can make an app registration yourself</td><td>Many tenants allow it. <a href="#app">Make an app registration</a> and paste the client ID in the settings.</td></tr>
+      </table>
+      <div class="note warn">Do not use a token from the portal page, or the client ID of a Microsoft app. Such a token gives the extension all portal permissions, and Microsoft can change it at any time. The extension does not do this.</div>
+
+      <h2 id="install">1. Install</h2>
+      <p>Download the zip for your browser from <a href="https://github.com/nquandt/azure-palette/releases">GitHub Releases</a>, or build from source:</p>
+<pre>git clone https://github.com/nquandt/azure-palette
+cd azure-palette
+npm install
+npm run build          # Chrome and Edge -> dist/
+npm run build:firefox  # Firefox 140+    -> dist-firefox/</pre>
+      <h3>Chrome or Edge</h3>
+      <ol>
+        <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>) and turn on <strong>Developer mode</strong>.</li>
+        <li>Click <strong>Load unpacked</strong> and select the <code>dist/</code> folder.</li>
+      </ol>
+      <h3>Firefox</h3>
+      <p>Open <code>about:debugging</code> → <strong>This Firefox</strong> → <strong>Load Temporary Add-on</strong>, and select <code>dist-firefox/manifest.json</code>. The browser shortcut in Firefox is <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>. <kbd>Ctrl</kbd>+<kbd>K</kbd> in the portal is the same.</p>
+
+      <h2 id="app">2. Make an app registration</h2>
+      <ol>
+        <li>Microsoft Entra ID → <strong>App registrations</strong> → <strong>New registration</strong>.</li>
+        <li>Redirect URI: platform <strong>Single-page application (SPA)</strong>. Add one URI for each browser that you use. The settings page shows the URI for the current browser.
+          <ul>
+            <li>Chrome: <code>https://ognpobhfkofcebffelcfkljmbefneneb.chromiumapp.org/</code></li>
+            <li>Firefox: <code>https://4eb5b13319fa9ec1712a78f2dadc0693a7ae93fc.extensions.allizom.org/</code></li>
+            <li>Edge Add-ons gives the extension another ID, so it needs its own URI.</li>
+          </ul>
+        </li>
+        <li>Copy the <strong>Application (client) ID</strong> into the extension settings. Set <strong>Tenant</strong> to the tenant ID if it is not your home tenant, or if you use a personal Microsoft account.</li>
+        <li>On the first sign-in, consent to <code>Azure Service Management / user_impersonation</code>. If your organization blocks user consent, an admin must grant it.</li>
+      </ol>
+      <div class="note">The platform must be <strong>SPA</strong>. Errors <code>AADSTS9002326</code> or <code>AADSTS9002327</code> mean that the platform is wrong. The settings page shows the same steps and an Azure CLI script.</div>
+
+      <h2 id="signin">3. Sign in</h2>
+      <p>Open the settings (the toolbar icon on a page that is not the portal, or <code>&gt;settings</code> in the palette) and click <strong>Sign in</strong>. The index refreshes every hour by default.</p>
+      <p>Optional permissions, on the settings page before you sign in:</p>
+      <ul>
+        <li><strong>Microsoft Graph</strong> for Entra ID search: <code>User.ReadBasic.All</code> (a user can consent), <code>Application.Read.All</code> and <code>GroupMember.Read.All</code> (an admin must grant them).</li>
+        <li><strong>Log Analytics</strong> <code>Data.Read</code>, for log results in the palette. Without it, the same row opens the portal Logs blade with the query.</li>
+      </ul>
+
+      <h2 id="subs">Subscriptions to index</h2>
+      <p>On the settings page (Resource index), clear <strong>All subscriptions, new ones too</strong> and select the subscriptions to index. In a large tenant, this keeps the index small. IT can set <code>syncSubscriptions</code>.</p>
+
+      <h2 id="managed">Managed setup (for IT)</h2>
+      <p>An organization can install and configure the extension for all users with browser policy. Settings from policy have priority, and the settings page shows them as locked.</p>
+      <ul>
+        <li><strong>Chrome and Edge:</strong> <code>ExtensionInstallForcelist</code> installs the extension. The <code>3rdparty</code> → <code>extensions</code> → <code>&lt;extension id&gt;</code> policy sets the values (Group Policy, Intune or a JSON policy file).</li>
+        <li><strong>Firefox:</strong> <code>policies.json</code> → <code>ExtensionSettings</code> installs it. <code>3rdparty</code> → <code>Extensions</code> → <code>azure-palette@azure-palette.dev</code> sets the values.</li>
+      </ul>
+      <p>Example (Chrome on Windows, registry): <code>HKLM\Software\Policies\Google\Chrome\3rdparty\extensions\&lt;id&gt;\policy</code> with the string values <code>clientId</code> and <code>tenant</code>.</p>
+
+      <h3 id="keys">Policy keys</h3>
+      <table>
+        <tr><th>Key</th><th>Value</th></tr>
+        <tr><td><code>clientId</code></td><td>The client ID of the app registration.</td></tr>
+        <tr><td><code>tenant</code></td><td>Tenant ID or domain. Default: <code>organizations</code>.</td></tr>
+        <tr><td><code>syncSubscriptions</code></td><td>Subscription IDs, comma-separated. Empty: all subscriptions, new ones too.</td></tr>
+        <tr><td><code>syncIntervalMinutes</code></td><td>Minutes between refreshes. <code>0</code>: manual refresh only.</td></tr>
+        <tr><td><code>aliases</code></td><td>Search aliases: <code>pmt = payments, ord = orders</code>.</td></tr>
+        <tr><td><code>entra</code></td><td><code>false</code>: no Microsoft Graph calls.</td></tr>
+        <tr><td><code>ai</code></td><td><code>local</code>, <code>on-device</code> or <code>off</code>.</td></tr>
+        <tr><td><code>aiModelUrl</code></td><td>A folder URL with a copy of the model files. Empty: Hugging Face, at the pinned commit.</td></tr>
+        <tr><td><code>openIn</code>, <code>theme</code>, <code>actions</code>, <code>cards</code></td><td>Defaults for the behavior settings.</td></tr>
+      </table>
+      <p>For all the keys, their types and their descriptions, see <a href="https://github.com/nquandt/azure-palette/blob/main/src/managed_schema.json"><code>src/managed_schema.json</code></a>.</p>
+
+      <h2 id="privacy">Privacy and security</h2>
+      <ul>
+        <li>The extension has no telemetry. It sends data only to Microsoft endpoints.</li>
+        <li>Tokens are in IndexedDB of the extension origin. Content scripts cannot open it.</li>
+        <li>ARM tokens go only to <code>management.azure.com</code> paths under <code>/subscriptions</code>, <code>/providers</code> or <code>/tenants</code>.</li>
+        <li>A write needs a confirm. A held Enter, or a second Enter within 400 ms of the confirm step, does not confirm.</li>
+      </ul>
+      <p>See the <a href="https://github.com/nquandt/azure-palette/blob/main/PRIVACY.md">privacy policy</a> and <a href="https://github.com/nquandt/azure-palette/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+    </article>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <span>Palette for Azure is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.</span>
+      <a href="../">Home</a>
+      <a href="search.html">Search syntax</a>
+      <a href="https://github.com/nquandt/azure-palette">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>

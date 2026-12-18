@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Palette for Azure: demo stage</title>
+  <!-- The page that scripts/record-demo.mjs records: a blurred portal, a caption and the keys
+       that were pressed. Open it in a 1280x800 window and press Ctrl+K. -->
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    body {
+      background: #1b1a19; font-family: 'Segoe UI', system-ui, sans-serif;
+      --colorControlBackground: #1b1a19; --colorTextPrimary: #faf9f8; --colorTextSecondary: #a19f9d;
+      --colorControlBorderSecondary: #605e5c; --colorTextBrand: #2899f5; --colorControlBackgroundHover: #323130;
+    }
+    /* A portal-like page, blurred: top bar, left menu, a blade with tiles and a list. */
+    .portal { position: fixed; inset: -20px; filter: blur(7px) brightness(0.55); }
+    .bar { height: 60px; background: #111; display: flex; align-items: center; gap: 24px; padding: 0 40px; }
+    .bar i { display: block; height: 14px; border-radius: 7px; background: #3a3a3a; }
+    .menu { position: absolute; top: 60px; left: 0; bottom: 0; width: 250px; background: #161616; padding: 30px 30px; }
+    .menu i { display: flex; align-items: center; gap: 14px; height: 40px; }
+    .menu i::before { content: ''; width: 22px; height: 22px; border-radius: 5px; background: var(--c, #2f6db5); }
+    .menu i::after { content: ''; height: 12px; border-radius: 6px; background: #3a3a3a; width: var(--w, 120px); }
+    .blade { position: absolute; top: 60px; left: 250px; right: 0; bottom: 0; padding: 40px 50px; }
+    .blade h1 { margin: 0 0 30px; height: 26px; width: 300px; border-radius: 13px; background: #4a4a4a; }
+    .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; margin-bottom: 36px; }
+    .tiles i { height: 90px; border-radius: 6px; background: #252525; border-top: 4px solid var(--c, #2899f5); }
+    .rows i { display: grid; grid-template-columns: 30px 2fr 1fr 1fr 1fr; gap: 24px; align-items: center; height: 46px; border-bottom: 1px solid #2a2a2a; }
+    .rows i b { height: 12px; border-radius: 6px; background: #393939; }
+    .rows i b:first-child { height: 22px; border-radius: 5px; background: var(--c, #3a7d44); }
+
+    #caption {
+      position: fixed; z-index: 2147483647; top: 30px; left: 0; right: 0; text-align: center;
+      font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+      transition: opacity 250ms ease;
+    }
+    #caption.out { opacity: 0; }
+    #keys {
+      position: fixed; z-index: 2147483647; bottom: 44px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px;
+      transition: opacity 300ms ease; opacity: 0;
+    }
+    #keys.on { opacity: 1; }
+    #keys kbd {
+      font: 600 22px 'Segoe UI', system-ui, sans-serif; color: #fff; background: rgba(40, 40, 40, 0.92);
+      border: 1px solid #6a6a6a; border-bottom-width: 3px; border-radius: 10px; padding: 8px 18px; min-width: 30px; text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    #keys span { color: #ccc; font-size: 22px; align-self: center; }
+  </style>
+</head>
+<body class="fxs-theme-dark fxs-mode-dark" data-harness="logs=granted">
+  <div class="portal" aria-hidden="true">
+    <div class="bar"><i style="width:140px;background:#2899f5"></i><i style="width:380px;margin-left:120px"></i><i style="width:40px;margin-left:auto"></i><i style="width:40px"></i><i style="width:150px"></i></div>
+    <div class="menu">
+      <i style="--c:#2899f5;--w:110px"></i><i style="--c:#5c2d91;--w:140px"></i><i style="--c:#3a7d44;--w:90px"></i><i style="--c:#c19c00;--w:150px"></i>
+      <i style="--c:#2f6db5;--w:120px"></i><i style="--c:#a4262c;--w:100px"></i><i style="--c:#0078d4;--w:130px"></i><i style="--c:#8764b8;--w:80px"></i>
+      <i style="--c:#00b7c3;--w:140px"></i><i style="--c:#498205;--w:110px"></i><i style="--c:#ca5010;--w:95px"></i><i style="--c:#2899f5;--w:125px"></i>
+    </div>
+    <div class="blade">
+      <h1></h1>
+      <div class="tiles"><i></i><i style="--c:#6ccb5f"></i><i style="--c:#8764b8"></i><i style="--c:#ca5010"></i><i style="--c:#00b7c3"></i></div>
+      <div class="rows">
+        <i><b></b><b></b><b></b><b></b><b></b></i><i style="--c:#2f6db5"><b></b><b></b><b></b><b></b><b></b></i>
+        <i style="--c:#8764b8"><b></b><b></b><b></b><b></b><b></b></i><i style="--c:#c19c00"><b></b><b></b><b></b><b></b><b></b></i>
+        <i><b></b><b></b><b></b><b></b><b></b></i><i style="--c:#a4262c"><b></b><b></b><b></b><b></b><b></b></i>
+        <i style="--c:#2899f5"><b></b><b></b><b></b><b></b><b></b></i><i style="--c:#498205"><b></b><b></b><b></b><b></b><b></b></i>
+        <i style="--c:#5c2d91"><b></b><b></b><b></b><b></b><b></b></i><i><b></b><b></b><b></b><b></b><b></b></i>
+        <i style="--c:#00b7c3"><b></b><b></b><b></b><b></b><b></b></i><i style="--c:#ca5010"><b></b><b></b><b></b><b></b><b></b></i>
+      </div>
+    </div>
+  </div>
+  <div id="caption"></div>
+  <div id="keys"></div>
+  <script>
+    // window.stage: the recording script sets the caption and shows the keys.
+    // The palette adds its host at the end of <html>; the overlays move after it, so they stay on top.
+    (() => {
+      const caption = document.getElementById('caption');
+      const keys = document.getElementById('keys');
+      let timer;
+      const raise = () => document.documentElement.append(caption, keys);
+      new MutationObserver((list) => {
+        if (list.some((m) => [...m.addedNodes].some((n) => n !== caption && n !== keys))) raise();
+      }).observe(document.documentElement, { childList: true });
+      window.stage = {
+        caption(text) {
+          raise();
+          caption.classList.add('out');
+          setTimeout(() => { caption.textContent = text; caption.classList.remove('out'); }, text && caption.textContent ? 250 : 0);
+        },
+        keys(...names) {
+          raise();
+          keys.replaceChildren(...names.flatMap((n, i) => {
+            const k = document.createElement('kbd');
+            k.textContent = n;
+            if (i === 0) return [k];
+            const plus = document.createElement('span');
+            plus.textContent = '+';
+            return [plus, k];
+          }));
+          keys.classList.add('on');
+          clearTimeout(timer);
+          timer = setTimeout(() => keys.classList.remove('on'), 1100);
+        },
+      };
+    })();
+  </script>
+  <script type="module" src="palette.js"></script>
+</body>
+</html>
