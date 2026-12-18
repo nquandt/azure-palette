@@ -6,13 +6,16 @@
   <title>Setup · Palette for Azure</title>
   <meta name="description" content="Install Palette for Azure in Chrome, Edge or Firefox, make an app registration, and roll it out with policy." />
   <link rel="icon" href="../img/icons/icon32.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&display=swap" />
   <link rel="stylesheet" href="../style.css" />
 </head>
 <body class="fxs-theme-dark fxs-mode-dark">
   <header class="top">
     <div class="wrap">
       <a class="logo" href="../"><img src="../img/store-icon-128.png" alt="" /> Palette for Azure</a>
-      <nav class="links">
+      <nav class="links" aria-label="Site">
         <a href="search.html">Syntax</a>
         <a href="setup.html" aria-current="page">Setup</a>
         <a href="https://github.com/nquandt/azure-palette">GitHub</a>
@@ -21,7 +24,7 @@
   </header>
 
   <div class="wrap docs">
-    <aside>
+    <aside aria-label="On this page">
       <h4>Setup</h4>
       <a href="#choose">Choose your setup</a>
       <a href="#install">1. Install</a>
@@ -39,11 +42,11 @@
       <p>Palette for Azure signs in with a Microsoft Entra ID app registration and calls Azure Resource Graph as you. It needs no client secret. The first index build starts after sign-in.</p>
 
       <h2 id="choose">Choose your setup</h2>
-      <table>
+      <div class="table"><table>
         <tr><th>Your case</th><th>Setup</th></tr>
         <tr><td>Your company can make one app registration for all users</td><td>IT makes the app registration and sets <code>clientId</code> and <code>tenant</code> with policy. Users do nothing. See <a href="#managed">Managed setup</a>.</td></tr>
         <tr><td>You can make an app registration yourself</td><td>Many tenants allow it. <a href="#app">Make an app registration</a> and paste the client ID in the settings.</td></tr>
-      </table>
+      </table></div>
       <div class="note warn">Do not use a token from the portal page, or the client ID of a Microsoft app. Such a token gives the extension all portal permissions, and Microsoft can change it at any time. The extension does not do this.</div>
 
       <h2 id="install">1. Install</h2>
@@ -96,7 +99,7 @@ npm run build:firefox  # Firefox 140+    -> dist-firefox/</pre>
       <p>Example (Chrome on Windows, registry): <code>HKLM\Software\Policies\Google\Chrome\3rdparty\extensions\&lt;id&gt;\policy</code> with the string values <code>clientId</code> and <code>tenant</code>.</p>
 
       <h3 id="keys">Policy keys</h3>
-      <table>
+      <div class="table"><table>
         <tr><th>Key</th><th>Value</th></tr>
         <tr><td><code>clientId</code></td><td>The client ID of the app registration.</td></tr>
         <tr><td><code>tenant</code></td><td>Tenant ID or domain. Default: <code>organizations</code>.</td></tr>
@@ -107,7 +110,7 @@ npm run build:firefox  # Firefox 140+    -> dist-firefox/</pre>
         <tr><td><code>ai</code></td><td><code>local</code>, <code>on-device</code> or <code>off</code>.</td></tr>
         <tr><td><code>aiModelUrl</code></td><td>A folder URL with a copy of the model files. Empty: Hugging Face, at the pinned commit.</td></tr>
         <tr><td><code>openIn</code>, <code>theme</code>, <code>actions</code>, <code>cards</code></td><td>Defaults for the behavior settings.</td></tr>
-      </table>
+      </table></div>
       <p>For all the keys, their types and their descriptions, see <a href="https://github.com/nquandt/azure-palette/blob/main/src/managed_schema.json"><code>src/managed_schema.json</code></a>.</p>
 
       <h2 id="privacy">Privacy and security</h2>

@@ -6,13 +6,16 @@
   <title>Search syntax · Palette for Azure</title>
   <meta name="description" content="The search syntax of Palette for Azure: filters, Entra ID search, intents and cards." />
   <link rel="icon" href="../img/icons/icon32.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&display=swap" />
   <link rel="stylesheet" href="../style.css" />
 </head>
 <body class="fxs-theme-dark fxs-mode-dark" data-harness="logs=granted">
   <header class="top">
     <div class="wrap">
       <a class="logo" href="../"><img src="../img/store-icon-128.png" alt="" /> Palette for Azure</a>
-      <nav class="links">
+      <nav class="links" aria-label="Site">
         <a href="search.html" aria-current="page">Syntax</a>
         <a href="setup.html">Setup</a>
         <a href="https://github.com/nquandt/azure-palette">GitHub</a>
@@ -21,7 +24,7 @@
   </header>
 
   <div class="wrap docs">
-    <aside>
+    <aside aria-label="On this page">
       <h4>Search</h4>
       <a href="#keys">Keys</a>
       <a href="#words">Words</a>
@@ -38,10 +41,10 @@
     </aside>
     <article>
       <h1>Search syntax</h1>
-      <p>Every <span class="try-hint">›</span> button opens the live palette on this page with the query. The palette uses a mock Contoso tenant. Nothing goes to Azure.</p>
+      <p>Every query in blue opens the live palette on this page. <span class="kb-only">Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to open it empty.</span><span class="touch-only">Tap a query to try it.</span> The palette uses a mock Contoso tenant. Nothing goes to Azure.</p>
 
       <h2 id="keys">Keys</h2>
-      <table>
+      <div class="table"><table>
         <tr><th>Key</th><th>Effect</th></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd><kbd>K</kbd>)</td><td>Opens the palette in the Azure portal and the Entra admin center. If a page field uses <kbd>Ctrl</kbd>+<kbd>K</kbd>, use <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> in Firefox) or the toolbar button.</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>Opens the selected resource.</td></tr>
@@ -50,32 +53,32 @@
         <tr><td><kbd>Esc</kbd></td><td>Goes back one step, then closes the palette.</td></tr>
         <tr><td><code>&gt;</code></td><td>Portal pages, "browse all" for each type in the index, refresh, settings and sign-in. <button class="try" data-try=">">&gt;</button></td></tr>
         <tr><td><code>?</code></td><td>Help in the palette. <button class="try" data-try="?">?</button></td></tr>
-      </table>
+      </table></div>
       <p>With an empty query, the palette shows the resource of the current page (with its main actions) and your recent resources. Recent resources rank higher.</p>
 
       <h2 id="words">Words</h2>
-      <table>
+      <div class="table"><table>
         <tr><th>Query</th><th>Meaning</th><th></th></tr>
-        <tr><td><code>orders api</code></td><td>Fuzzy match. All words must match.</td><td><button class="try" data-try="orders api">try</button></td></tr>
-        <tr><td><code>fdp</code></td><td>Initials match word starts: <code>front-door-prod</code>.</td><td><button class="try" data-try="fdp">try</button></td></tr>
-        <tr><td><code>orders ca</code></td><td>A word can also match the type, group, subscription or location at word starts (<code>ca</code> → Container App).</td><td><button class="try" data-try="orders ca">try</button></td></tr>
-        <tr><td><code>'exact</code></td><td>Exact substring.</td><td><button class="try" data-try="'payments-api">try</button></td></tr>
-        <tr><td><code>^start</code> <code>end$</code></td><td>Starts with, ends with. <code>^x$</code> is equal to.</td><td><button class="try" data-try="^kv- prod$">try</button></td></tr>
-        <tr><td><code>!test</code></td><td>Excludes a word or a filter (<code>!t:disk</code>).</td><td><button class="try" data-try="orders !test !dev">try</button></td></tr>
-      </table>
+        <tr><td><code>orders api</code></td><td>Fuzzy match. All words must match.</td><td><button class="try run" data-try="orders api">Run</button></td></tr>
+        <tr><td><code>fdp</code></td><td>Initials match word starts: <code>front-door-prod</code>.</td><td><button class="try run" data-try="fdp">Run</button></td></tr>
+        <tr><td><code>orders ca</code></td><td>A word can also match the type, group, subscription or location at word starts (<code>ca</code> → Container App).</td><td><button class="try run" data-try="orders ca">Run</button></td></tr>
+        <tr><td><code>'exact</code></td><td>Exact substring.</td><td><button class="try run" data-try="'payments-api">Run</button></td></tr>
+        <tr><td><code>^start</code> <code>end$</code></td><td>Starts with, ends with. <code>^x$</code> is equal to.</td><td><button class="try run" data-try="^kv- prod$">Run</button></td></tr>
+        <tr><td><code>!test</code></td><td>Excludes a word or a filter (<code>!t:disk</code>).</td><td><button class="try run" data-try="orders !test !dev">Run</button></td></tr>
+      </table></div>
 
       <h2 id="filters">Filters</h2>
       <p>A short prefix filters the local index of Azure resources. Filters can be combined: <code>t:keyvault s:prod e:prod</code>. Type <code>:</code> to list all the prefixes. <button class="try" data-try=":">:</button></p>
-      <table>
+      <div class="table"><table>
         <tr><th>Prefix</th><th>Filter</th><th></th></tr>
-        <tr><td><code>t:</code> <code>type:</code></td><td>Type: the friendly label or the ARM type (<code>t:microsoft.app/containerapps</code>).</td><td><button class="try" data-try="t:containerapp">try</button></td></tr>
-        <tr><td><code>rg:</code> <code>resourcegroup:</code></td><td>Resource group. (<code>group:</code> searches Entra groups.)</td><td><button class="try" data-try="rg:orders-prod">try</button></td></tr>
-        <tr><td><code>s:</code> <code>sub:</code></td><td>Subscription, by name or ID.</td><td><button class="try" data-try="s:production t:keyvault">try</button></td></tr>
-        <tr><td><code>l:</code> <code>loc:</code></td><td>Location.</td><td><button class="try" data-try="l:westeurope">try</button></td></tr>
-        <tr><td><code>n:</code></td><td>Name only.</td><td><button class="try" data-try="n:api">try</button></td></tr>
-        <tr><td><code>e:</code> <code>env:</code></td><td>Environment. See <a href="#match">What a word matches</a>.</td><td><button class="try" data-try="e:prod t:sql">try</button></td></tr>
-        <tr><td><code>tag:</code> <code>tags:</code></td><td>Has the tag. <code>tag:owner=orders</code>: the value contains <code>orders</code>.</td><td><button class="try" data-try="tag:owner=orders">try</button></td></tr>
-      </table>
+        <tr><td><code>t:</code> <code>type:</code></td><td>Type: the friendly label or the ARM type (<code>t:microsoft.app/containerapps</code>).</td><td><button class="try run" data-try="t:containerapp">Run</button></td></tr>
+        <tr><td><code>rg:</code> <code>resourcegroup:</code></td><td>Resource group. (<code>group:</code> searches Entra groups.)</td><td><button class="try run" data-try="rg:orders-prod">Run</button></td></tr>
+        <tr><td><code>s:</code> <code>sub:</code></td><td>Subscription, by name or ID.</td><td><button class="try run" data-try="s:production t:keyvault">Run</button></td></tr>
+        <tr><td><code>l:</code> <code>loc:</code></td><td>Location.</td><td><button class="try run" data-try="l:westeurope">Run</button></td></tr>
+        <tr><td><code>n:</code></td><td>Name only.</td><td><button class="try run" data-try="n:api">Run</button></td></tr>
+        <tr><td><code>e:</code> <code>env:</code></td><td>Environment. See <a href="#match">What a word matches</a>.</td><td><button class="try run" data-try="e:prod t:sql">Run</button></td></tr>
+        <tr><td><code>tag:</code> <code>tags:</code></td><td>Has the tag. <code>tag:owner=orders</code>: the value contains <code>orders</code>.</td><td><button class="try run" data-try="tag:owner=orders">Run</button></td></tr>
+      </table></div>
 
       <h2 id="match">What a word matches</h2>
       <ul>
@@ -95,47 +98,47 @@
 
       <h2 id="entra">Entra ID search</h2>
       <p>A word prefix searches Entra ID live, one prefix for each query. These need Microsoft Graph read permissions, which you select on the settings page before you sign in.</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Query</th><th>Finds</th><th></th></tr>
-        <tr><td><code>user: jane</code></td><td>Users by name or email. Also <code>users:</code>.</td><td><button class="try" data-try="user: jane">try</button></td></tr>
-        <tr><td><code>jane@contoso.com</code></td><td>Text with <code>@</code> searches users by email.</td><td><button class="try" data-try="jane@contoso.com">try</button></td></tr>
-        <tr><td><code>group: sql admins</code></td><td>Groups by name. Also <code>groups:</code>.</td><td><button class="try" data-try="group: sql admins">try</button></td></tr>
-        <tr><td><code>app: payments</code></td><td>App registrations and enterprise apps. Also <code>apps:</code>.</td><td><button class="try" data-try="app: payments">try</button></td></tr>
-        <tr><td><code>sp: id-orders</code></td><td>Enterprise apps and managed identities.</td><td><button class="try" data-try="sp: id-orders">try</button></td></tr>
-        <tr><td><code>entra: orders</code></td><td>All Entra kinds. Also <code>aad:</code>.</td><td><button class="try" data-try="entra: orders">try</button></td></tr>
-        <tr><td>a GUID</td><td>An app (client) ID or an object ID. <kbd>Tab</kbd> shows secret end dates, owners, redirect URIs and role assignments. Secret values are never read.</td><td><button class="try" data-try="6f2c9a1e-4b7d-4c3e-9a8f-1d2e3f4a5b6c">try</button></td></tr>
-      </table>
+        <tr><td><code>user: jane</code></td><td>Users by name or email. Also <code>users:</code>.</td><td><button class="try run" data-try="user: jane">Run</button></td></tr>
+        <tr><td><code>jane@contoso.com</code></td><td>Text with <code>@</code> searches users by email.</td><td><button class="try run" data-try="jane@contoso.com">Run</button></td></tr>
+        <tr><td><code>group: sql admins</code></td><td>Groups by name. Also <code>groups:</code>.</td><td><button class="try run" data-try="group: sql admins">Run</button></td></tr>
+        <tr><td><code>app: payments</code></td><td>App registrations and enterprise apps. Also <code>apps:</code>.</td><td><button class="try run" data-try="app: payments">Run</button></td></tr>
+        <tr><td><code>sp: id-orders</code></td><td>Enterprise apps and managed identities.</td><td><button class="try run" data-try="sp: id-orders">Run</button></td></tr>
+        <tr><td><code>entra: orders</code></td><td>All Entra kinds. Also <code>aad:</code>.</td><td><button class="try run" data-try="entra: orders">Run</button></td></tr>
+        <tr><td>a GUID</td><td>An app (client) ID or an object ID. <kbd>Tab</kbd> shows secret end dates, owners, redirect URIs and role assignments. Secret values are never read.</td><td><button class="try run" data-try="6f2c9a1e-4b7d-4c3e-9a8f-1d2e3f4a5b6c">Run</button></td></tr>
+      </table></div>
 
       <h2 id="pim">Access and PIM (read only)</h2>
-      <table>
+      <div class="table"><table>
         <tr><th>Where</th><th>What it shows</th></tr>
         <tr><td><code>pim</code></td><td>Your eligible and active Azure resource roles, and links to the PIM pages that activate a role. <button class="try" data-try="pim">pim</button></td></tr>
         <tr><td><kbd>Tab</kbd> → Access here</td><td>Who has a role on the resource: on the resource, its group, its subscription and the root.</td></tr>
         <tr><td><kbd>Tab</kbd> → PIM: my roles here</td><td>Your PIM roles that apply to the resource.</td></tr>
-      </table>
+      </table></div>
       <p>The palette does not activate a role. PIM itself does that, in the portal. PIM needs Microsoft Entra ID P2 or Entra ID Governance.</p>
 
       <h2 id="intents">Intents</h2>
       <p>Type a verb and some words for the resource, in any order. This needs no AI.</p>
-      <table>
+      <div class="table"><table>
         <tr><th>You type</th><th>The palette shows</th><th></th></tr>
-        <tr><td><code>logs payments api</code></td><td>The newest log lines of the best matches.</td><td><button class="try" data-try="logs payments api prod">try</button></td></tr>
-        <tr><td><code>errors orders prod 24h</code></td><td>The top errors. Times: <code>30m</code>, <code>1h</code>, <code>24h</code>, <code>7d</code>, <code>today</code>, <code>last week</code>.</td><td><button class="try" data-try="errors payments api prod 24h">try</button></td></tr>
-        <tr><td><code>iam kv-orders</code></td><td>Access control (IAM). Also <code>who has access to orders prod</code>.</td><td><button class="try" data-try="who has access to orders prod">try</button></td></tr>
-        <tr><td><code>activity</code> <code>tags</code> <code>locks</code> <code>copy id</code> <code>open</code></td><td>The same resource actions as <kbd>Tab</kbd>.</td><td><button class="try" data-try="locks rg-orders-prod">try</button></td></tr>
-      </table>
+        <tr><td><code>logs payments api</code></td><td>The newest log lines of the best matches.</td><td><button class="try run" data-try="logs payments api prod">Run</button></td></tr>
+        <tr><td><code>errors orders prod 24h</code></td><td>The top errors. Times: <code>30m</code>, <code>1h</code>, <code>24h</code>, <code>7d</code>, <code>today</code>, <code>last week</code>.</td><td><button class="try run" data-try="errors payments api prod 24h">Run</button></td></tr>
+        <tr><td><code>iam kv-orders</code></td><td>Access control (IAM). Also <code>who has access to orders prod</code>.</td><td><button class="try run" data-try="who has access to orders prod">Run</button></td></tr>
+        <tr><td><code>activity</code> <code>tags</code> <code>locks</code> <code>copy id</code> <code>open</code></td><td>The same resource actions as <kbd>Tab</kbd>.</td><td><button class="try run" data-try="locks rg-orders-prod">Run</button></td></tr>
+      </table></div>
 
       <h2 id="cards">Cards</h2>
       <p>Some text opens a card in the palette. The card shows what will happen before anything changes. A live card reads from Azure but never writes. Act, Create and "Add tag to all" change Azure only after you confirm. Nothing is retried, and Azure still checks your role.</p>
-      <table>
+      <div class="table"><table>
         <tr><th>Card</th><th>Example</th><th></th></tr>
-        <tr><td>Act</td><td><code>restart orders api prod</code>, <code>stop app orders web prod</code>. The resource, the ARM operation and your access.</td><td><button class="try" data-try="restart orders api prod">try</button></td></tr>
-        <tr><td>Create</td><td><code>create a key vault for payments prod</code>. Name, group, region and SKU guessed from the group. Copy az or Bicep.</td><td><button class="try" data-try="create a key vault for payments prod">try</button></td></tr>
-        <tr><td>Query</td><td><code>vms without owner tag in prod</code>, <code>how many storage accounts</code>, <code>unattached disks</code>. Filter chips, KQL and results.</td><td><button class="try" data-try="how many storage accounts">try</button></td></tr>
-        <tr><td>Facts</td><td><code>orders web prod url</code>, <code>min tls version front door</code>, <code>available ips in wms subnet</code>.</td><td><button class="try" data-try="available ips in wms subnet">try</button></td></tr>
-        <tr><td>Metrics</td><td><code>cpu orders web 24h</code>. A chart, latest, average, max and total.</td><td><button class="try" data-try="cpu orders web prod 24h">try</button></td></tr>
-        <tr><td>Logs</td><td><code>errors payments api prod</code>. The count, the trend, a chart and the top messages.</td><td><button class="try" data-try="errors payments api prod 12h">try</button></td></tr>
-      </table>
+        <tr><td>Act</td><td><code>restart orders api prod</code>, <code>stop app orders web prod</code>. The resource, the ARM operation and your access.</td><td><button class="try run" data-try="restart orders api prod">Run</button></td></tr>
+        <tr><td>Create</td><td><code>create a key vault for payments prod</code>. Name, group, region and SKU guessed from the group. Copy az or Bicep.</td><td><button class="try run" data-try="create a key vault for payments prod">Run</button></td></tr>
+        <tr><td>Query</td><td><code>vms without owner tag in prod</code>, <code>how many storage accounts</code>, <code>unattached disks</code>. Filter chips, KQL and results.</td><td><button class="try run" data-try="how many storage accounts">Run</button></td></tr>
+        <tr><td>Facts</td><td><code>orders web prod url</code>, <code>min tls version front door</code>, <code>available ips in wms subnet</code>.</td><td><button class="try run" data-try="available ips in wms subnet">Run</button></td></tr>
+        <tr><td>Metrics</td><td><code>cpu orders web 24h</code>. A chart, latest, average, max and total.</td><td><button class="try run" data-try="cpu orders web prod 24h">Run</button></td></tr>
+        <tr><td>Logs</td><td><code>errors payments api prod</code>. The count, the trend, a chart and the top messages.</td><td><button class="try run" data-try="errors payments api prod 12h">Run</button></td></tr>
+      </table></div>
       <p>In the settings, <em>Cards</em> sets if a card opens while you type (<em>Assume</em>) or only when you press <kbd>Tab</kbd>, and how sure the palette must be.</p>
 
       <h2 id="ai">Text understanding (optional)</h2>

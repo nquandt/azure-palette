@@ -14,8 +14,13 @@
   });
 })();
 
-// The clips play only while they are on the screen.
+// The videos play only while they are on the screen, and not when the user asks for less motion.
 (() => {
+  const videos = document.querySelectorAll('video.clip, .film video');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    videos.forEach((v) => { v.controls = true; v.preload = 'none'; });
+    return;
+  }
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       const v = e.target;
@@ -23,21 +28,41 @@
       else v.pause();
     }
   }, { threshold: 0.4 });
-  document.querySelectorAll('video.clip').forEach((v) => io.observe(v));
+  videos.forEach((v) => io.observe(v));
 })();
 
-// Cards: a click on a card (not on a "try" button) shows its clip in the player.
+// The hero search field opens the live palette with the typed text.
+// It clicks a hidden element with data-try; the demo (demo/palette.js) handles that click.
+(() => {
+  const input = document.getElementById('hero-input');
+  const trigger = document.getElementById('hero-try');
+  if (!input || !trigger) return;
+  if (matchMedia("(max-width: 520px)").matches) input.placeholder = "Search 344 resources…";
+  const open = () => {
+    trigger.dataset.try = input.value;
+    input.value = '';
+    input.blur();
+    trigger.click();
+  };
+  input.addEventListener('click', open);
+  input.addEventListener('input', open);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); open(); } });
+})();
+
+// Cards: a switch button, or a click on a card group (not on a query), shows its clip.
 (() => {
   const player = document.getElementById('card-clip');
   if (!player) return;
-  document.querySelectorAll('.cards .card[data-clip]').forEach((card) => {
-    card.addEventListener('click', (e) => {
+  const show = (name) => {
+    document.querySelectorAll('.switch [data-clip]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.clip === name)));
+    player.poster = `media/clips/${name}.jpg`;
+    player.src = `media/clips/${name}.mp4`;
+    if (!player.controls) player.play().catch(() => {});
+  };
+  document.querySelectorAll('.switch [data-clip], .group[data-clip]').forEach((el) => {
+    el.addEventListener('click', (e) => {
       if (e.target.closest('[data-try]')) return;
-      const name = card.dataset.clip;
-      document.querySelectorAll('.cards .card').forEach((c) => c.classList.toggle('selected', c === card));
-      player.poster = `media/clips/${name}.jpg`;
-      player.src = `media/clips/${name}.mp4`;
-      player.play().catch(() => {});
+      show(el.dataset.clip);
     });
   });
 })();
