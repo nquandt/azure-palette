@@ -14,10 +14,14 @@ import { startSync } from './sync.ts';
 
 const SYNC_ALARM = 'azure-palette-sync';
 
-async function togglePalette(tab?: chrome.tabs.Tab): Promise<void> {
+/**
+ * Opens or closes the palette in a portal or Entra tab. On another page the shortcut does nothing;
+ * the toolbar button (`fromButton`) opens the settings page there, as an extension button should do something.
+ */
+async function togglePalette(tab: chrome.tabs.Tab | undefined, fromButton: boolean): Promise<void> {
   if (!tab?.id) return;
   if (!isPortalUrl(tab.url)) {
-    await chrome.runtime.openOptionsPage();
+    if (fromButton) await chrome.runtime.openOptionsPage();
     return;
   }
   const msg: TabMessage = { type: 'palette/toggle' };
@@ -33,10 +37,10 @@ async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
 }
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
-  if (command === 'toggle-palette') await togglePalette(tab ?? (await activeTab()));
+  if (command === 'toggle-palette') await togglePalette(tab ?? (await activeTab()), false);
 });
 
-chrome.action.onClicked.addListener((tab) => togglePalette(tab));
+chrome.action.onClicked.addListener((tab) => togglePalette(tab, true));
 
 async function scheduleSync(): Promise<void> {
   const { syncIntervalMinutes } = await getSettings();
