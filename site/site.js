@@ -14,8 +14,8 @@
   });
 })();
 
-// Only one video plays: the one that is most in view. The others pause.
-// No video plays when the user asks for less motion.
+// Only one video plays: of the videos that are at least half on the screen, the one nearest
+// to the middle of the screen. The others pause. No video plays when the user asks for less motion.
 (() => {
   const videos = [...document.querySelectorAll('video.clip')];
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -25,14 +25,26 @@
   const seen = new Map();
   let current = null;
   const pick = () => {
+    const middle = innerHeight / 2;
     let best = null;
-    let bestRatio = 0.5; // At least half of the video must be on the screen.
-    for (const [v, r] of seen) if (r >= bestRatio && v.offsetParent) { best = v; bestRatio = r; }
+    let bestDistance = Infinity;
+    for (const [v, ratio] of seen) {
+      if (ratio < 0.5 || !v.offsetParent) continue;
+      const r = v.getBoundingClientRect();
+      const distance = Math.abs((r.top + r.bottom) / 2 - middle);
+      if (distance < bestDistance) { best = v; bestDistance = distance; }
+    }
     if (best === current) return;
     current?.pause();
     current = best;
     current?.play().catch(() => {});
   };
+  let queued = false;
+  addEventListener('scroll', () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; pick(); });
+  }, { passive: true });
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) seen.set(e.target, e.intersectionRatio);
     pick();
