@@ -6,6 +6,8 @@ with fzf-style fuzzy search.
 
 ![Palette for Azure: search, Tab actions, a Resource Graph query and a restart](site/media/demo.gif)
 
+**Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/palette-for-azure/ognpobhfkofcebffelcfkljmbefneneb) (Chrome and Edge).
+
 **Docs and live demo:** https://nquandt.github.io/azure-palette/ (the real palette with mock data, in your browser).
 
 Palette for Azure is an independent open-source project. It is not affiliated with, endorsed by, or made by Microsoft.
@@ -99,7 +101,14 @@ Do not use a token from the portal page, or the client ID of a Microsoft app. Th
 
 ## Setup
 
-### 1. Build
+### 1. Install
+
+**Chrome or Edge:** install from the [Chrome Web Store](https://chromewebstore.google.com/detail/palette-for-azure/ognpobhfkofcebffelcfkljmbefneneb),
+then go to [step 3](#3-make-an-app-registration-bring-your-own). In Edge, allow extensions from other stores when Edge asks.
+
+To build from source, or for Firefox, do the steps that follow.
+
+#### Build
 
 ```sh
 git clone https://github.com/nquandt/azure-palette
@@ -374,6 +383,10 @@ Notes for the reviewers:
   fails if one is still there. The model files (data, not code) come from huggingface.co, pinned to a commit
   and checked with SHA-256 (`src/model/files.ts`), only after the user turns on the local model.
 - The extension has no telemetry. It sends data only to Microsoft endpoints (see [PRIVACY.md](PRIVACY.md)).
+
+## Thanks
+
+Inspired by Dan, a coworker, and the small desktop app that he built to search his Azure resources.
 
 ## License
 
