@@ -103,3 +103,21 @@
     });
   });
 })();
+
+// Puts the store of the visitor's browser first. The HTML has Chrome first, which stays for
+// Chrome, other Chromium browsers, phones and unknown browsers. Firefox gets the Firefox button
+// first; Edge gets the Chrome Web Store button with an Edge label. Both buttons always show.
+(() => {
+  const chrome = document.querySelector('[data-store="chrome"]');
+  const firefox = document.querySelector('[data-store="firefox"]');
+  if (!chrome || !firefox) return;
+  const ua = navigator.userAgent;
+  if (/Android|iPhone|iPad|Mobile/.test(ua)) return;
+  if (/Firefox\//.test(ua)) {
+    chrome.classList.remove('primary');
+    firefox.classList.add('primary');
+    chrome.before(firefox);
+  } else if (/Edg\//.test(ua)) {
+    chrome.textContent = 'Add to Edge';
+  }
+})();
