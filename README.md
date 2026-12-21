@@ -6,7 +6,7 @@ with fzf-style fuzzy search.
 
 ![Palette for Azure: search, Tab actions, a Resource Graph query and a restart](site/media/demo.gif)
 
-**Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/palette-for-azure/ognpobhfkofcebffelcfkljmbefneneb) (Chrome and Edge).
+**Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/palette-for-azure/ognpobhfkofcebffelcfkljmbefneneb) (Chrome and Edge), [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/palette-for-azure/) (Firefox 140+).
 
 **Docs and live demo:** https://nquandt.github.io/azure-palette/ (the real palette with mock data, in your browser).
 
@@ -106,7 +106,10 @@ Do not use a token from the portal page, or the client ID of a Microsoft app. Th
 **Chrome or Edge:** install from the [Chrome Web Store](https://chromewebstore.google.com/detail/palette-for-azure/ognpobhfkofcebffelcfkljmbefneneb),
 then go to [step 3](#3-make-an-app-registration-bring-your-own). In Edge, allow extensions from other stores when Edge asks.
 
-To build from source, or for Firefox, do the steps that follow.
+**Firefox:** install from [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/palette-for-azure/) (Firefox 140+), then go to
+[step 3](#3-make-an-app-registration-bring-your-own).
+
+To build from source, do the steps that follow.
 
 #### Build
 
